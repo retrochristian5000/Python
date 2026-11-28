@@ -396,6 +396,11 @@ CThunkObject *_ctypes_alloc_callback(ctypes_state *st,
     }
 
 
+#if HAVE_FFI_PREP_CLOSURE_LOC && !defined(USING_APPLE_OS_LIBFFI)
+    // A modern non-SDK libffi does not need the deprecated closure API.
+    result = ffi_prep_closure_loc(p->pcl_write, &p->cif, closure_fcn,
+                                  p, p->pcl_exec);
+#else
 #if HAVE_FFI_PREP_CLOSURE_LOC
 #   ifdef USING_APPLE_OS_LIBFFI
 #    ifdef HAVE_BUILTIN_AVAILABLE
@@ -439,6 +444,7 @@ CThunkObject *_ctypes_alloc_callback(ctypes_state *st,
         _Py_COMP_DIAG_POP
 #endif
     }
+#endif
 
     if (result != FFI_OK) {
         PyErr_Format(PyExc_RuntimeError,

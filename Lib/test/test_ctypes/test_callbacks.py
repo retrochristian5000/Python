@@ -41,6 +41,12 @@ class Callbacks(unittest.TestCase):
             self.assertEqual(self.got_args, (-3, arg))
             self.assertEqual(result, arg)
 
+    def test_closure_repeated_calls(self):
+        prototype = CFUNCTYPE(c_int, c_int)
+        callback = prototype(lambda value: value + 1)
+        for value in range(-16, 16):
+            self.assertEqual(callback(value), value + 1)
+
     def test_byte(self):
         self.check_type(c_byte, 42)
         self.check_type(c_byte, -42)
