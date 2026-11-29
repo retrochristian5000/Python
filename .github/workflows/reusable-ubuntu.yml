@@ -142,6 +142,21 @@ jobs:
         ruby -rcsv -rjson -e 'puts CSV::VERSION'
         PYTHON_TEST_RUBY_CSV="$GITHUB_WORKSPACE/Tools/build/csv_header_reference.rb" \
           ./python -m test test_csv -m test_has_header_ruby_reference
+    - name: Check Bison JSON number grammar
+      if: ${{ !inputs.free-threading && !inputs.bolt-optimizations && runner.arch == 'X64' }}
+      working-directory: ${{ env.CPYTHON_BUILDDIR }}
+      run: |
+        if ! command -v bison >/dev/null; then
+          sudo apt-get install -y --no-install-recommends bison
+        fi
+        fixture_dir="$(mktemp -d)"
+        trap 'rm -rf "$fixture_dir"' EXIT
+        bison -Wall -Werror -o "$fixture_dir/json_number.c" \
+          "$GITHUB_WORKSPACE/Tools/build/json_number_reference.y"
+        cc -std=c11 -Wall -Wextra -Werror \
+          "$fixture_dir/json_number.c" -o "$fixture_dir/json_number"
+        PYTHON_TEST_BISON_JSON_NUMBER="$fixture_dir/json_number" \
+          ./python -m test test_json -m test_bison_number_reference
     - name: Tests
       working-directory: ${{ env.CPYTHON_BUILDDIR }}
       run: xvfb-run make ci EXTRATESTOPTS="${TEST_OPTS}"

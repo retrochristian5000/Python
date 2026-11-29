@@ -168,6 +168,54 @@ class TestDecode:
     def test_negative_index(self):
         d = self.json.JSONDecoder()
         self.assertRaises(ValueError, d.raw_decode, 'a'*42, -50000)
+        for sample in ('1', '12', '-1', 'true', 'false', 'null', 'NaN',
+                       'Infinity', '-Infinity', '"x"', '[]', '{}', ''):
+            for idx in (-1, -2, -50000):
+                with self.subTest(sample=sample, idx=idx):
+                    with self.assertRaisesRegex(ValueError,
+                                                'idx cannot be negative'):
+                        d.raw_decode(sample, idx)
+
+    @support.requires_subprocess()
+    def test_bison_number_reference(self):
+        import itertools
+        import os
+        import random
+        import subprocess
+
+        fixture = os.environ.get('PYTHON_TEST_BISON_JSON_NUMBER')
+        if not fixture:
+            self.skipTest('Bison JSON number reference not built')
+        alphabet = '01-+.eE9'
+        cases = [''.join(chars) for length in range(5)
+                 for chars in itertools.product(alphabet, repeat=length)]
+        cases.extend(['NaN', 'Infinity', '-Infinity', '0.\uff10',
+                      '1e\u0661', '\uff11', '1\x00', ' 1', '1 ',
+                      '1' * 10_000, '-0.0001E+123', '1e-99999'])
+        rng = random.Random(721)
+        cases.extend(''.join(rng.choices(alphabet, k=rng.randrange(5, 65)))
+                     for _ in range(1000))
+        output = subprocess.check_output(
+            [fixture], input=''.join(case + '\n' for case in cases),
+            encoding='utf-8', timeout=60)
+        results = output.splitlines()
+        self.assertEqual(len(results), len(cases))
+
+        # Compare complete numeric tokens, not JSON documents. raw_decode
+        # deliberately accepts prefixes; Python also supports non-RFC constants.
+        marker = object()
+        decoder = self.json.JSONDecoder(parse_int=lambda _: marker,
+                                        parse_float=lambda _: marker)
+        for case, result in zip(cases, results):
+            with self.subTest(case=case[:100]):
+                self.assertIn(result, ('0', '1'))
+                try:
+                    value, end = decoder.raw_decode(case)
+                except self.JSONDecodeError:
+                    accepted = False
+                else:
+                    accepted = value is marker and end == len(case)
+                self.assertEqual(accepted, result == '1')
 
     def test_unterminated_string(self):
         d = self.json.JSONDecoder()

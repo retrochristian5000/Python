@@ -27,6 +27,8 @@ def py_make_scanner(context):
     memo = context.memo
 
     def _scan_once(string, idx):
+        if idx < 0:
+            raise ValueError("idx cannot be negative")
         try:
             nextchar = string[idx]
         except IndexError:
