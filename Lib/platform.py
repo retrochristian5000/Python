@@ -483,12 +483,20 @@ def _mac_ver_xml():
 
     try:
         import plistlib
+        from xml.parsers.expat import ExpatError
     except ImportError:
         return None
 
-    with open(fn, 'rb') as f:
-        pl = plistlib.load(f)
-    release = pl['ProductVersion']
+    try:
+        with open(fn, 'rb') as f:
+            pl = plistlib.load(f)
+    except (OSError, ValueError, OverflowError, ExpatError):
+        return None
+    if not isinstance(pl, dict):
+        return None
+    release = pl.get('ProductVersion')
+    if not isinstance(release, str) or not release:
+        return None
     versioninfo = ('', '', '')
     machine = os.uname().machine
     if machine in ('ppc', 'Power Macintosh'):

@@ -71,5 +71,14 @@ jobs:
         --fail-on-regression
         --fail-on-improvement
         --path-prefix="./"
+    - name: Check Foundation property-list interoperability
+      run: |
+        fixture_dir="$(mktemp -d)"
+        trap 'rm -rf "$fixture_dir"' EXIT
+        xcrun clang -fobjc-arc -Wall -Wextra -Werror \
+          -framework Foundation Mac/Tools/foundation_plist.m \
+          -o "$fixture_dir/foundation_plist"
+        PYTHON_TEST_FOUNDATION_PLIST="$fixture_dir/foundation_plist" \
+          ./python -m test test_platform -m test_mac_ver_foundation_fixture
     - name: Tests
       run: make ci

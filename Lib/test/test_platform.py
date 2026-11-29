@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from test import support
-from test.support import os_helper, warnings_helper
+from test.support import import_helper, os_helper, warnings_helper
 
 try:
     # Some of the iOS tests need ctypes to operate.
@@ -464,6 +464,63 @@ class PlatformTest(unittest.TestCase):
                 self.assertIn(res[2], ('i386', 'x86_64', 'arm64'))
             else:
                 self.assertEqual(res[2], 'PowerPC')
+
+    def test_mac_ver_metadata_fallback(self):
+        plistlib = import_helper.import_module('plistlib')
+        defaults = ('fallback', ('v', 'stage', 'build'), 'machine')
+
+        def read(data):
+            with mock.patch.object(platform.os.path, 'exists', return_value=True), \
+                 mock.patch.object(platform, 'open', return_value=io.BytesIO(data),
+                                   create=True), \
+                 mock.patch.object(platform.os, 'uname', create=True,
+                                   return_value=mock.Mock(machine='arm64')):
+                return platform.mac_ver(*defaults)
+
+        for fmt in (plistlib.FMT_XML, plistlib.FMT_BINARY):
+            for metadata in ({}, {'ProductVersion': 42}, {'ProductVersion': ''},
+                             [], 'invalid root'):
+                with self.subTest(fmt=fmt, metadata=metadata):
+                    self.assertEqual(read(plistlib.dumps(metadata, fmt=fmt)),
+                                     defaults)
+            data = plistlib.dumps({'ProductVersion': '27.3'}, fmt=fmt)
+            self.assertEqual(read(data), ('27.3', ('', '', ''), 'arm64'))
+
+        for data in (b'', b'not a plist', b'bplist00\x00',
+                     b'<?xml version="1.0"?><plist><dict>'):
+            with self.subTest(data=data):
+                self.assertEqual(read(data), defaults)
+
+        for error in (FileNotFoundError, PermissionError, OSError):
+            with self.subTest(error=error), \
+                 mock.patch.object(platform.os.path, 'exists', return_value=True), \
+                 mock.patch.object(platform, 'open', side_effect=error,
+                                   create=True):
+                self.assertEqual(platform.mac_ver(*defaults), defaults)
+
+    @unittest.skipUnless(sys.platform == 'darwin', "macOS only test")
+    @support.requires_subprocess()
+    def test_mac_ver_foundation_fixture(self):
+        fixture = os.environ.get('PYTHON_TEST_FOUNDATION_PLIST')
+        if not fixture:
+            self.skipTest('Foundation fixture not built')
+        defaults = ('fallback', ('v', 'stage', 'build'), 'machine')
+        for fmt in ('xml', 'binary'):
+            for kind in ('valid', 'missing', 'wrong-type', 'empty'):
+                with self.subTest(fmt=fmt, kind=kind):
+                    data = subprocess.check_output([fixture, fmt, kind],
+                                                   timeout=30)
+                    with mock.patch.object(platform.os.path, 'exists',
+                                           return_value=True), \
+                         mock.patch.object(platform, 'open',
+                                           return_value=io.BytesIO(data),
+                                           create=True), \
+                         mock.patch.object(platform.os, 'uname',
+                                           return_value=mock.Mock(machine='arm64')):
+                        result = platform.mac_ver(*defaults)
+                    expected = ('27.3', ('', '', ''), 'arm64')
+                    self.assertEqual(result, expected if kind == 'valid'
+                                     else defaults)
 
     @warnings_helper.ignore_fork_in_thread_deprecation_warnings()
     @unittest.skipUnless(sys.platform == 'darwin', "OSX only test")
