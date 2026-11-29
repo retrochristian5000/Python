@@ -399,6 +399,14 @@ class TestSysConfig(unittest.TestCase, VirtualEnvironmentMixin):
         config_h = sysconfig.get_config_h_filename()
         self.assertTrue(os.path.isfile(config_h), config_h)
 
+    @unittest.skipUnless(sys.platform in ('darwin', 'linux'),
+                         "Darwin and non-Android Linux configuration")
+    @unittest.skipUnless(is_python_build(), "requires a source build")
+    def test_bsd_visibility_macro_isolated(self):
+        with open(sysconfig.get_config_h_filename(), encoding='utf-8') as fp:
+            config = fp.read()
+        self.assertNotRegex(config, r'(?m)^\s*#\s*define\s+__BSD_VISIBLE\b')
+
     def test_get_scheme_names(self):
         wanted = ['nt', 'posix_home', 'posix_prefix', 'posix_venv', 'nt_venv', 'venv']
         if HAS_USER_BASE:

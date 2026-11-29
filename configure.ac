@@ -259,11 +259,15 @@ SOVERSION=1.0
 AC_DEFINE([_NETBSD_SOURCE], [1],
           [Define on NetBSD to activate all library features])
 
-# The later definition of _XOPEN_SOURCE and _POSIX_C_SOURCE disables
-# certain features on FreeBSD, so we need __BSD_VISIBLE to re-enable
-# them.
-AC_DEFINE([__BSD_VISIBLE], [1],
-          [Define on FreeBSD to activate all library features])
+# Retain the existing BSD visibility workaround on FreeBSD and related
+# systems using __BSD_VISIBLE in their headers, including Android's Bionic.
+# It is an internal libc macro, not a portable feature-test macro.
+# Do not export it into unrelated targets such as Darwin or glibc Linux.
+AS_CASE([$host_os],
+  [freebsd*|dragonfly*|openbsd*|linux-android*], [
+    AC_DEFINE([__BSD_VISIBLE], [1],
+              [Define on FreeBSD to activate all library features])
+  ])
 
 # The later definition of _XOPEN_SOURCE and _POSIX_C_SOURCE disables
 # certain features on Mac OS X, so we need _DARWIN_C_SOURCE to re-enable
