@@ -103,6 +103,14 @@ def checkcache(filename=None):
             cache.pop(filename, None)
 
 
+def _split_source_lines(source):
+    """Split at Python's physical newline boundaries, not Unicode separators."""
+    lines = source.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    if lines[-1] == '':
+        lines.pop()
+    return [line + '\n' for line in lines]
+
+
 def updatecache(filename, module_globals=None):
     """Update a cache entry and return its list of lines.
     If something's wrong, print a message, discard the cache entry,
@@ -157,7 +165,7 @@ def updatecache(filename, module_globals=None):
                 entry = (
                     len(data),
                     None,
-                    [line + '\n' for line in data.splitlines()],
+                    _split_source_lines(data),
                     fullname
                 )
                 cache[filename] = entry
@@ -281,7 +289,7 @@ def _bless_my_loader(module_globals):
 def _register_code(code, string, name):
     entry = (len(string),
              None,
-             [line + '\n' for line in string.splitlines()],
+             _split_source_lines(string),
              name)
     stack = [code]
     while stack:

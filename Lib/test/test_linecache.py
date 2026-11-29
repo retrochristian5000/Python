@@ -349,6 +349,70 @@ class LineCacheTests(unittest.TestCase):
         # just to be sure that we did not mess with cache
         linecache.clearcache()
 
+    def test_source_physical_lines(self):
+        filename = 'scheme://physical-source.py'
+
+        class Loader:
+            def get_source(self, fullname):
+                return source
+
+        loader = Loader()
+        module_globals = {'__name__': 'physical_source',
+                          '__spec__': ModuleSpec('physical_source', loader),
+                          '__loader__': loader}
+        separators = '\v\f\x1c\x1d\x1e\x85\u2028\u2029'
+        with support.swap_attr(linecache, 'cache', {}), \
+             support.swap_attr(linecache, '_interactive_cache', {}), \
+             tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, 'source.py')
+            for sep in separators:
+                for newline in ('\n', '\r\n', '\r'):
+                    for ending in ('', newline):
+                        with self.subTest(sep=sep, newline=newline,
+                                          ending=ending):
+                            first = '# first' + sep + 'still first'
+                            source = first + newline + 'value = 42' + ending
+                            expected = [first + '\n', 'value = 42\n']
+                            linecache.clearcache()
+                            with open(path, 'wb') as fp:
+                                fp.write(source.encode('utf-8'))
+                            self.assertEqual(linecache.getlines(path), expected)
+                            self.assertEqual(
+                                linecache.getlines(filename, module_globals),
+                                expected)
+                            code = compile(source, filename, 'exec')
+                            linecache._register_code(code, source, filename)
+                            self.assertEqual(
+                                linecache._getline_from_code(code, 2),
+                                'value = 42\n')
+                            self.assertEqual(
+                                linecache._getlines_from_code(code), expected)
+
+    @support.requires_subprocess()
+    def test_source_lines_awk_reference(self):
+        import random
+        import subprocess
+
+        fixture = os.environ.get('PYTHON_TEST_AWK_SOURCE_LINES')
+        if not fixture:
+            self.skipTest('AWK source line reference not configured')
+        rng = random.Random(721)
+        separators = '\v\f\x1c\x1d\x1e\x85\u2028\u2029'
+        cases = ['', '\n', '\r', '\r\n', '\n\n', 'a', 'a\r\r\nb\r',
+                 'a\r\nb\nc', 'a' + separators + 'b\n', 'é😀\n',
+                 'x' * 200_000]
+        alphabet = 'ab\r\n\t é😀%' + separators
+        for _ in range(128):
+            cases.append(''.join(rng.choices(alphabet,
+                                            k=rng.randrange(150))))
+        for index, source in enumerate(cases):
+            with self.subTest(index=index):
+                expected = subprocess.check_output(
+                    ['awk', '-f', fixture], input=source.encode('utf-8'),
+                    env={**os.environ, 'LC_ALL': 'C'}, timeout=30)
+                actual = ''.join(linecache._split_source_lines(source))
+                self.assertEqual(actual.encode('utf-8'), expected)
+
     def test_linecache_python_string(self):
         cmdline = "import linecache;assert len(linecache.cache) == 0"
         retcode, stdout, stderr = assert_python_ok('-c', cmdline)

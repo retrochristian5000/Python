@@ -129,6 +129,12 @@ jobs:
           -o "$fixture_dir/correlation_reference"
         PYTHON_TEST_FORTRAN_CORRELATION="$fixture_dir/correlation_reference" \
           ./python -m test test_statistics -m test_correlation_fortran_reference
+    - name: Check AWK source-line reference
+      if: ${{ !inputs.free-threading && !inputs.bolt-optimizations && runner.arch == 'X64' }}
+      working-directory: ${{ env.CPYTHON_BUILDDIR }}
+      run: |
+        PYTHON_TEST_AWK_SOURCE_LINES="$GITHUB_WORKSPACE/Tools/build/source_lines.awk" \
+          ./python -m test test_linecache -m test_source_lines_awk_reference
     - name: Tests
       working-directory: ${{ env.CPYTHON_BUILDDIR }}
       run: xvfb-run make ci EXTRATESTOPTS="${TEST_OPTS}"
