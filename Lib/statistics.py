@@ -733,6 +733,24 @@ def correlation(x, y, /, *, method='linear'):
     sxx = sumprod(x, x)
     syy = sumprod(y, y)
 
+    product = sxx * syy
+    if (min(sxx, syy, product) < sys.float_info.min
+            or not isfinite(product)):
+        # Squaring finite centered values can underflow or overflow. Pearson
+        # correlation is invariant under independent positive rescaling.
+        if all(map(isfinite, x)) and all(map(isfinite, y)):
+            xmax = max(map(abs, x))
+            ymax = max(map(abs, y))
+            if not xmax or not ymax:
+                raise StatisticsError('at least one of the inputs is constant')
+            xexp = math.frexp(xmax)[1]
+            yexp = math.frexp(ymax)[1]
+            x = [math.ldexp(xi, -xexp) for xi in x]
+            y = [math.ldexp(yi, -yexp) for yi in y]
+            sxy = sumprod(x, y)
+            sxx = sumprod(x, x)
+            syy = sumprod(y, y)
+
     try:
         return sxy / _sqrtprod(sxx, syy)
     except ZeroDivisionError:

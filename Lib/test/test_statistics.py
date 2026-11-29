@@ -2747,6 +2747,65 @@ class TestCorrelationAndCovariance(unittest.TestCase):
         self.assertAlmostEqual(statistics.correlation(x, y), 1)
         self.assertAlmostEqual(statistics.covariance(x, y), 0.1)
 
+    @requires_IEEE_754
+    def test_correlation_extreme_scales(self):
+        for a, b in itertools.product((1e-200, 1e-160, 1.0, 1e160, 1e200),
+                                      repeat=2):
+            x = [a, 2*a, 3*a]
+            for values, expected in (([1, 2, 3], 1), ([3, 2, 1], -1),
+                                     ([1, 3, 2], 0.5), ([1, 2, 1], 0)):
+                y = [b*v for v in values]
+                with self.subTest(a=a, b=b, values=values):
+                    self.assertAlmostEqual(statistics.correlation(x, y),
+                                           expected, places=13)
+            for constant, varying in (([0.0]*3, x), ([0.0]*3, [b, 2*b, 3*b])):
+                for u, v in ((constant, varying), (varying, constant)):
+                    with self.assertRaises(statistics.StatisticsError):
+                        statistics.correlation(u, v)
+
+    @requires_IEEE_754
+    @support.requires_subprocess()
+    def test_correlation_fortran_reference(self):
+        import os
+        import subprocess
+
+        fixture = os.environ.get('PYTHON_TEST_FORTRAN_CORRELATION')
+        if not fixture:
+            self.skipTest('Fortran correlation reference not built')
+        cases = []
+        for a in (-1000, -800, -600, -540, -530, -520, -500, -450, -10,
+                  0, 10, 450, 500, 520, 530, 540, 600, 800, 1000):
+            for b in (-1000, -600, -520, 0, 520, 600, 1000):
+                for values in ([1, 2, 3], [3, 2, 1], [1, 3, 2], [1, 2, 1]):
+                    x = [math.ldexp(float(v), a) for v in (1, 2, 3)]
+                    y = [math.ldexp(float(v), b) for v in values]
+                    cases.append((x, y))
+        rng = random.Random(721)
+        for _ in range(4000):
+            n = rng.randrange(3, 65)
+            a = rng.randrange(-1000, 1001)
+            b = rng.randrange(-1000, 1001)
+            x = [math.ldexp(float(rng.randrange(-1024, 1025)), a - 10)
+                 for _ in range(n)]
+            y = [math.ldexp(float(rng.randrange(-1024, 1025)), b - 10)
+                 for _ in range(n)]
+            if len(set(x)) > 1 and len(set(y)) > 1:
+                cases.append((x, y))
+        data = ''.join(
+            f'{len(x)}\n' + ''.join(f'{a:.17e} {b:.17e}\n'
+                                   for a, b in zip(x, y))
+            for x, y in cases
+        )
+        output = subprocess.check_output([fixture], input=data, text=True,
+                                         timeout=60)
+        expected = list(map(float, output.splitlines()))
+        self.assertEqual(len(expected), len(cases))
+        for index, ((x, y), ref) in enumerate(zip(cases, expected)):
+            actual = statistics.correlation(x, y)
+            self.assertTrue(math.isclose(actual, ref, abs_tol=5e-14,
+                                         rel_tol=5e-14),
+                            f'case {index}: {actual!r} != {ref!r}')
+
     def test_sqrtprod_helper_function_fundamentals(self):
         # Verify that results are close to sqrt(x * y)
         for i in range(100):

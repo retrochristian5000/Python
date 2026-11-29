@@ -114,6 +114,21 @@ jobs:
     - name: Remount sources writable for tests
       # some tests write to srcdir, lack of pyc files slows down testing
       run: sudo mount "$CPYTHON_RO_SRCDIR" -oremount,rw
+    - name: Check high-precision Fortran correlation reference
+      if: ${{ !inputs.free-threading && !inputs.bolt-optimizations && runner.arch == 'X64' }}
+      working-directory: ${{ env.CPYTHON_BUILDDIR }}
+      run: |
+        if ! command -v gfortran >/dev/null; then
+          sudo apt-get install -y --no-install-recommends gfortran
+        fi
+        fixture_dir="$(mktemp -d)"
+        trap 'rm -rf "$fixture_dir"' EXIT
+        gfortran -std=f2008 -Wall -Wextra -Werror -fcheck=all \
+          -ffpe-trap=invalid,zero,overflow -O2 \
+          "$GITHUB_WORKSPACE/Tools/build/correlation_reference.f90" \
+          -o "$fixture_dir/correlation_reference"
+        PYTHON_TEST_FORTRAN_CORRELATION="$fixture_dir/correlation_reference" \
+          ./python -m test test_statistics -m test_correlation_fortran_reference
     - name: Tests
       working-directory: ${{ env.CPYTHON_BUILDDIR }}
       run: xvfb-run make ci EXTRATESTOPTS="${TEST_OPTS}"
