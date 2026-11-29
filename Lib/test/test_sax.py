@@ -614,6 +614,40 @@ class XmlgenTest:
            '<ns1:doc xmlns:ns1="%s"><udoc></udoc></ns1:doc>' %
                                          ns_uri))
 
+    def test_xmlgen_namespace_roundtrip(self):
+        from xml.etree import ElementTree
+
+        fixture = findfile("namespace_roundtrip.xml", subdir="xmltestdata")
+        original = ElementTree.parse(fixture).getroot()
+        expected_names = [
+            "{https://example.org/schema?version=1&mode=full}root",
+            "{https://example.org/items?lang=en&view=compact}item",
+            "plain", "child",
+            "{https://example.org/schema?version=1&mode=full}again",
+        ]
+        self.assertEqual([elem.tag for elem in original.iter()],
+                         expected_names)
+
+        result = self.ioclass()
+        parser = make_parser()
+        parser.setFeature(feature_namespaces, True)
+        parser.setContentHandler(XMLGenerator(result))
+        parser.parse(fixture)
+        regenerated = ElementTree.fromstring(result.getvalue())
+        self.assertEqual(
+            [(e.tag, e.attrib, e.text, e.tail) for e in regenerated.iter()],
+            [(e.tag, e.attrib, e.text, e.tail) for e in original.iter()],
+        )
+
+    def test_xmlgen_default_namespace_reset(self):
+        result = self.ioclass()
+        parser = make_parser()
+        parser.setFeature(feature_namespaces, True)
+        parser.setContentHandler(XMLGenerator(result, short_empty_elements=True))
+        parser.parse(StringIO('<root xmlns="urn:outer"><plain xmlns=""/></root>'))
+        self.assertEqual(result.getvalue(), self.xml(
+            '<root xmlns="urn:outer"><plain xmlns=""/></root>'))
+
     def test_xmlgen_ns_empty(self):
         result = self.ioclass()
         gen = XMLGenerator(result, short_empty_elements=True)

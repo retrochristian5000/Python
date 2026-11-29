@@ -185,10 +185,13 @@ class XMLGenerator(handler.ContentHandler):
         self._write('<' + self._qname(name))
 
         for prefix, uri in self._undeclared_ns_maps:
+            # Namespace declarations are attributes. Expat represents
+            # a default namespace undeclaration with None.
+            value = quoteattr(uri if uri is not None else '')
             if prefix:
-                self._write(' xmlns:%s="%s"' % (prefix, uri))
+                self._write(' xmlns:%s=%s' % (prefix, value))
             else:
-                self._write(' xmlns="%s"' % uri)
+                self._write(' xmlns=%s' % value)
         self._undeclared_ns_maps = []
 
         for (name, value) in attrs.items():

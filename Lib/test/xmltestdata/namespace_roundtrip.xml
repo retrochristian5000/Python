@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root xmlns="https://example.org/schema?version=1&amp;mode=full"
+      xmlns:p="https://example.org/items?lang=en&amp;view=compact">
+  <p:item p:id="42">Example &amp; text</p:item>
+  <plain xmlns=""><child/></plain>
+  <again>Default namespace restored</again>
+</root>
