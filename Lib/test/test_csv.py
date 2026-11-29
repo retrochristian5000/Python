@@ -1489,6 +1489,42 @@ ghi\0jkl
         self.assertIs(sniffer.has_header(self.sample1), False)
         self.assertIs(sniffer.has_header(self.header1 + self.sample1), True)
 
+    def test_has_header_record_separators(self):
+        for separator in ('\n', '\r\n', '\r'):
+            for terminated in (False, True):
+                for header in (False, True):
+                    with self.subTest(separator=separator, terminated=terminated,
+                                      header=header):
+                        rows = ['1,10,100', '2,20,200', '3,30,300']
+                        if header:
+                            rows.insert(0, 'name,quantity,price')
+                        sample = separator.join(rows)
+                        if terminated:
+                            sample += separator
+                        self.assertIs(csv.Sniffer().has_header(sample), header)
+
+    @support.requires_subprocess()
+    def test_has_header_ruby_reference(self):
+        import json
+        import os
+        import subprocess
+
+        fixture = os.environ.get('PYTHON_TEST_RUBY_CSV')
+        if not fixture:
+            self.skipTest('Ruby CSV reference not configured')
+        cases = json.loads(subprocess.check_output(
+            ['ruby', fixture], timeout=30))
+        self.assertEqual(len(cases), 24)
+        for index, case in enumerate(cases):
+            with self.subTest(index=index):
+                sample = case['sample']
+                sniffer = csv.Sniffer()
+                dialect = sniffer.sniff(sample)
+                self.assertEqual(
+                    list(csv.reader(StringIO(sample, newline=''), dialect)),
+                    case['rows'])
+                self.assertIs(sniffer.has_header(sample), case['has_header'])
+
     def test_has_header_regex_special_delimiter(self):
         sniffer = csv.Sniffer()
         self.assertIs(sniffer.has_header(self.sample8), False)

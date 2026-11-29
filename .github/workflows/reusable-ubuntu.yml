@@ -135,6 +135,13 @@ jobs:
       run: |
         PYTHON_TEST_AWK_SOURCE_LINES="$GITHUB_WORKSPACE/Tools/build/source_lines.awk" \
           ./python -m test test_linecache -m test_source_lines_awk_reference
+    - name: Check Ruby CSV interoperability
+      if: ${{ !inputs.free-threading && !inputs.bolt-optimizations && runner.arch == 'X64' }}
+      working-directory: ${{ env.CPYTHON_BUILDDIR }}
+      run: |
+        ruby -rcsv -rjson -e 'puts CSV::VERSION'
+        PYTHON_TEST_RUBY_CSV="$GITHUB_WORKSPACE/Tools/build/csv_header_reference.rb" \
+          ./python -m test test_csv -m test_has_header_ruby_reference
     - name: Tests
       working-directory: ${{ env.CPYTHON_BUILDDIR }}
       run: xvfb-run make ci EXTRATESTOPTS="${TEST_OPTS}"

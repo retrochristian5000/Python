@@ -642,7 +642,8 @@ class Sniffer:
         # Finally, a 'vote' is taken at the end for each column, adding or
         # subtracting from the likelihood of the first row being a header.
 
-        rdr = reader(StringIO(sample), self.sniff(sample))
+        # Recognize LF, CRLF and CR records without translating quoted data.
+        rdr = reader(StringIO(sample, newline=''), self.sniff(sample))
 
         header = next(rdr) # assume first row is header
 
