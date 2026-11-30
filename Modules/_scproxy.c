@@ -24,36 +24,33 @@ cfnum_to_int32(CFNumberRef num)
 static PyObject*
 cfstring_to_pystring(CFStringRef ref)
 {
-    const char* s;
-
-    s = CFStringGetCStringPtr(ref, kCFStringEncodingUTF8);
-    if (s) {
-        return PyUnicode_DecodeUTF8(s, strlen(s), NULL);
-
-    } else {
-        CFIndex len = CFStringGetLength(ref);
-        Boolean ok;
-        PyObject* result;
-        char* buf;
-
-        buf = PyMem_Malloc(len*4);
-        if (buf == NULL) {
-            PyErr_NoMemory();
-            return NULL;
-        }
-
-        ok = CFStringGetCString(ref,
-                        buf, len * 4,
-                        kCFStringEncodingUTF8);
-        if (!ok) {
-            PyMem_Free(buf);
-            return NULL;
-        } else {
-            result = PyUnicode_DecodeUTF8(buf, strlen(buf), NULL);
-            PyMem_Free(buf);
-        }
-        return result;
+    CFIndex length = CFStringGetLength(ref);
+    CFIndex size = CFStringGetMaximumSizeForEncoding(length,
+                                                    kCFStringEncodingUTF8);
+    if (size < 0 || (uintmax_t)size > (uintmax_t)PY_SSIZE_T_MAX) {
+        PyErr_SetString(PyExc_OverflowError, "proxy string is too large");
+        return NULL;
     }
+    if (size == 0) {
+        return PyUnicode_FromStringAndSize("", 0);
+    }
+
+    UInt8* buf = PyMem_Malloc((size_t)size);
+    if (buf == NULL) {
+        return PyErr_NoMemory();
+    }
+    CFIndex used = 0;
+    CFIndex converted = CFStringGetBytes(ref, CFRangeMake(0, length),
+                                        kCFStringEncodingUTF8, 0, 0,
+                                        buf, size, &used);
+    PyObject* result = NULL;
+    if (converted == length) {
+        result = PyUnicode_DecodeUTF8((const char*)buf, (Py_ssize_t)used, NULL);
+    } else {
+        PyErr_SetString(PyExc_UnicodeError, "cannot convert proxy string to UTF-8");
+    }
+    PyMem_Free(buf);
+    return result;
 }
 
 
@@ -100,25 +97,30 @@ get_proxy_settings(PyObject* Py_UNUSED(mod), PyObject *Py_UNUSED(ignored))
         v = PyTuple_New(len);
         if (v == NULL) goto error;
 
-        r = PyDict_SetItemString(result, "exceptions", v);
-        Py_DECREF(v);
-        if (r == -1) goto error;
-
         for (i = 0; i < len; i++) {
             CFStringRef aString = NULL;
 
             aString = CFArrayGetValueAtIndex(anArray, i);
             if (aString == NULL) {
-                PyTuple_SetItem(v, i, Py_NewRef(Py_None));
+                if (PyTuple_SetItem(v, i, Py_NewRef(Py_None)) < 0) {
+                    Py_DECREF(v);
+                    goto error;
+                }
             } else {
                 PyObject* t = cfstring_to_pystring(aString);
-                if (!t) {
-                    PyTuple_SetItem(v, i, Py_NewRef(Py_None));
-                } else {
-                    PyTuple_SetItem(v, i, t);
+                if (t == NULL) {
+                    Py_DECREF(v);
+                    goto error;
+                }
+                if (PyTuple_SetItem(v, i, t) < 0) {
+                    Py_DECREF(v);
+                    goto error;
                 }
             }
         }
+        r = PyDict_SetItemString(result, "exceptions", v);
+        Py_DECREF(v);
+        if (r == -1) goto error;
     }
 
     CFRelease(proxyDict);
@@ -148,7 +150,8 @@ set_proxy(PyObject* proxies, const char* proto, CFDictionaryRef proxyDict,
             int r;
             PyObject* h = cfstring_to_pystring(hostString);
             PyObject* v;
-            if (h) {
+            if (h == NULL) return -1;
+            {
                 if (aNum) {
                     int32_t port = cfnum_to_int32(aNum);
                     v = PyUnicode_FromFormat("http://%U:%ld", h, (long)port);
