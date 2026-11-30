@@ -3628,6 +3628,27 @@ class POSIXProcessTestCase(BaseTestCase):
             p.send_signal(signal.SIGTERM)
         p.kill()
 
+    def test_communicate_compacts_completed_output(self):
+        payload = b'x' * (256 * 1024)
+        for text_mode in (False, True):
+            with self.subTest(text=text_mode):
+                with subprocess.Popen(
+                    [sys.executable, '-c',
+                     'import os; os.write(1, b"x" * (256 * 1024)); '
+                     'os.write(2, b"x" * (256 * 1024))'],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=text_mode,
+                ) as proc:
+                    output = proc.communicate()
+                    expected = payload.decode() if text_mode else payload
+                    self.assertEqual(output, (expected, expected))
+                    for stream in (proc.stdout, proc.stderr):
+                        self.assertEqual(proc._fileobj2output[stream], [payload])
+                    if not text_mode:
+                        self.assertIs(proc._fileobj2output[proc.stdout][0], output[0])
+                        self.assertIs(proc._fileobj2output[proc.stderr][0], output[1])
+                    self.assertEqual(proc.communicate(), output)
+
     def test_communicate_repeated_call_after_stdout_close(self):
         proc = subprocess.Popen([sys.executable, '-c',
                                  'import os, time; os.close(1), time.sleep(2)'],
@@ -4355,6 +4376,26 @@ class FastWaitTestCase(BaseTestCase):
         # subprocess.run() / communicate() code path.
         cp = subprocess.run(ZERO_RETURN_CMD, timeout=1e10)
         self.assertEqual(cp.returncode, 0)
+
+    @unittest.skipIf(mswindows, "requires the POSIX wait implementation")
+    def test_fast_wait_fallback_preserves_deadline(self):
+        # Simulate a notification after 7 of 10 seconds, followed by
+        # two nonblocking waits that have not reaped the child yet.
+        proc = mock.Mock()
+        proc.returncode = None
+        proc.pid = 42
+        proc._waitpid_lock = threading.Lock()
+        proc._wait_pidfd.return_value = False
+        proc._wait_kqueue.return_value = True
+        proc._try_wait.side_effect = [(0, 0), (0, 0), (42, 0)]
+        def exitstatus(status):
+            proc.returncode = status
+        proc._handle_exitstatus.side_effect = exitstatus
+        ticks = itertools.chain([100], itertools.repeat(107))
+        with mock.patch.object(subprocess, '_time', side_effect=lambda: next(ticks)):
+            with mock.patch.object(subprocess.time, 'sleep') as sleep:
+                self.assertEqual(subprocess.Popen._wait(proc, 10), 0)
+        sleep.assert_called_once()
 
     @unittest.skipIf(mswindows, "requires the POSIX wait implementation")
     def test_wait_slices_do_not_expire_early(self):
