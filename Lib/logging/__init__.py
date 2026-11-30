@@ -1094,7 +1094,7 @@ class Handler(Filterer):
                 try:
                     sys.stderr.write('Message: %r\n'
                                      'Arguments: %s\n' % (record.msg,
-                                                          record.args))
+                                                          '<redacted>'))
                 except RecursionError:  # See issue 36272
                     raise
                 except Exception:
