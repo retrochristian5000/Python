@@ -2304,8 +2304,7 @@ class Popen:
             if timeout is not None:
                 if timeout < 0:
                     raise TimeoutExpired(self.args, timeout)
-                started = _time()
-                endtime = started + timeout
+                endtime = _time() + timeout
 
                 # Try efficient wait first.
                 if self._wait_pidfd(timeout) or self._wait_kqueue(timeout):
@@ -2327,8 +2326,8 @@ class Popen:
                         # even though poll() / kqueue() said so. Very
                         # rare and mostly theoretical. Fallback to busy
                         # polling.
-                        elapsed = _time() - started
-                        endtime -= elapsed
+                        # Keep the original absolute deadline: elapsed time
+                        # is already accounted for by _deadline_remaining().
 
                 # Enter a busy loop if we have a timeout.  This busy loop was
                 # cribbed from Lib/threading.py in Thread.wait() at r71065.
@@ -2434,11 +2433,17 @@ class Popen:
                 exc.timeout = orig_timeout
                 raise
 
-            # All data exchanged.  Translate lists into strings.
+            # All data exchanged. Compact the retained output chunks in
+            # place so repeated communicate() calls keep their previous
+            # behavior without retaining a second copy of the raw output.
             if stdout is not None:
-                stdout = b''.join(stdout)
+                joined = b''.join(stdout)
+                stdout[:] = [joined]
+                stdout = joined
             if stderr is not None:
-                stderr = b''.join(stderr)
+                joined = b''.join(stderr)
+                stderr[:] = [joined]
+                stderr = joined
 
             # Translate newlines, if requested.
             # This also turns bytes into strings.
