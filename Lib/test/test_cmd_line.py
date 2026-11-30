@@ -930,6 +930,7 @@ class CmdLineTest(unittest.TestCase):
 
         tests = [
             (None, default_name),
+            ('default', default_name),
             ('debug', default_name_debug),
         ]
         if malloc:

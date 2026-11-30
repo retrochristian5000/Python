@@ -47,6 +47,18 @@ class Callbacks(unittest.TestCase):
         for value in range(-16, 16):
             self.assertEqual(callback(value), value + 1)
 
+    def test_closure_lifetime_under_allocation_churn(self):
+        prototype = CFUNCTYPE(c_int, c_int)
+        retained = prototype(lambda value: value + 1)
+        for _ in range(4):
+            callbacks = [prototype(lambda value: value - 1)
+                         for _ in range(64)]
+            for callback in callbacks:
+                self.assertEqual(callback(42), 41)
+            del callbacks, callback
+            gc.collect()
+            self.assertEqual(retained(41), 42)
+
     def test_byte(self):
         self.check_type(c_byte, 42)
         self.check_type(c_byte, -42)

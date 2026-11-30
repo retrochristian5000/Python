@@ -911,7 +911,12 @@ _PyMem_SetupAllocators(PyMemAllocatorName allocator)
 static int
 pymemallocator_eq(PyMemAllocatorEx *a, PyMemAllocatorEx *b)
 {
-    return (memcmp(a, b, sizeof(PyMemAllocatorEx)) == 0);
+    /* Compare pointer values, not their object representations. */
+    return (a->ctx == b->ctx &&
+            a->malloc == b->malloc &&
+            a->calloc == b->calloc &&
+            a->realloc == b->realloc &&
+            a->free == b->free);
 }
 
 
