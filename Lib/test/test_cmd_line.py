@@ -830,10 +830,12 @@ class CmdLineTest(unittest.TestCase):
             code = "import _testinternalcapi; print(_testinternalcapi.pymem_getallocatorsname())"
             with support.SuppressCrashReport():
                 out = self.run_xdev("-c", code, check_exitcode=False)
-            if support.with_pymalloc():
-                alloc_name = "pymalloc_debug"
-            elif support.Py_GIL_DISABLED:
+            if (support.Py_GIL_DISABLED or
+                    '-DWHP_DEFAULT_MIMALLOC' in
+                    (sysconfig.get_config_var('CONFIGURE_CPPFLAGS') or '').split()):
                 alloc_name = "mimalloc_debug"
+            elif support.with_pymalloc():
+                alloc_name = "pymalloc_debug"
             else:
                 alloc_name = "malloc_debug"
             self.assertEqual(out, alloc_name)
@@ -890,7 +892,7 @@ class CmdLineTest(unittest.TestCase):
                                           use_pywarning=True)
         self.assertEqual(out, expected_filters)
 
-    def check_pythonmalloc(self, env_var, name):
+    def check_pythonmalloc(self, env_var, name, *, isolated=False):
         code = 'import _testinternalcapi; print(_testinternalcapi.pymem_getallocatorsname())'
         env = dict(os.environ)
         env.pop('PYTHONDEVMODE', None)
@@ -898,7 +900,8 @@ class CmdLineTest(unittest.TestCase):
             env['PYTHONMALLOC'] = env_var
         else:
             env.pop('PYTHONMALLOC', None)
-        args = (sys.executable, '-c', code)
+        args = (sys.executable, '-I', '-c', code) if isolated else (
+            sys.executable, '-c', code)
         proc = subprocess.run(args,
                               stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT,
@@ -913,7 +916,9 @@ class CmdLineTest(unittest.TestCase):
         malloc = not support.Py_GIL_DISABLED
         pymalloc = support.with_pymalloc()
         mimalloc = support.with_mimalloc()
-        if support.Py_GIL_DISABLED:
+        if (support.Py_GIL_DISABLED or
+                '-DWHP_DEFAULT_MIMALLOC' in
+                (sysconfig.get_config_var('CONFIGURE_CPPFLAGS') or '').split()):
             default_name = 'mimalloc_debug' if support.Py_DEBUG else 'mimalloc'
             default_name_debug = 'mimalloc_debug'
         elif pymalloc:
@@ -946,6 +951,7 @@ class CmdLineTest(unittest.TestCase):
         for env_var, name in tests:
             with self.subTest(env_var=env_var, name=name):
                 self.check_pythonmalloc(env_var, name)
+        self.check_pythonmalloc('debug', default_name, isolated=True)
 
     def test_pythondevmode_env(self):
         # Test the PYTHONDEVMODE environment variable
