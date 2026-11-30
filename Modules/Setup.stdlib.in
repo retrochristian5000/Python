@@ -162,6 +162,9 @@
 ############################################################################
 # macOS specific modules
 
+# _darwin uses Foundation via Objective-C, only on macOS
+@MODULE__DARWIN_TRUE@_darwin _darwin.m
+
 # _scproxy needs SystemConfiguration and CoreFoundation framework
 @MODULE__SCPROXY_TRUE@_scproxy _scproxy.c
 

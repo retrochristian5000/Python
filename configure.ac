@@ -8305,9 +8305,9 @@ AC_DEFUN([PY_STDLIB_MOD_SET_NA], [
 # stdlib not available
 dnl Modules that are not available on some platforms
 AS_CASE([$ac_sys_system],
-  [AIX], [PY_STDLIB_MOD_SET_NA([_scproxy])],
-  [VxWorks*], [PY_STDLIB_MOD_SET_NA([_scproxy], [termios], [grp])],
-  dnl The _scproxy module is available on macOS
+  [AIX], [PY_STDLIB_MOD_SET_NA([_darwin], [_scproxy])],
+  [VxWorks*], [PY_STDLIB_MOD_SET_NA([_darwin], [_scproxy], [termios], [grp])],
+  dnl The _darwin and _scproxy modules are available on macOS
   [Darwin], [],
   [iOS], [
     dnl subprocess and multiprocessing are not supported (no fork syscall).
@@ -8321,6 +8321,7 @@ AS_CASE([$ac_sys_system],
       [_multiprocessing],
       [_posixshmem],
       [_posixsubprocess],
+      [_darwin],
       [_scproxy],
       [_tkinter],
       [grp],
@@ -8331,9 +8332,9 @@ AS_CASE([$ac_sys_system],
       [syslog],
     )
   ],
-  [CYGWIN*], [PY_STDLIB_MOD_SET_NA([_scproxy])],
-  [QNX*], [PY_STDLIB_MOD_SET_NA([_scproxy])],
-  [FreeBSD*], [PY_STDLIB_MOD_SET_NA([_scproxy])],
+  [CYGWIN*], [PY_STDLIB_MOD_SET_NA([_darwin], [_scproxy])],
+  [QNX*], [PY_STDLIB_MOD_SET_NA([_darwin], [_scproxy])],
+  [FreeBSD*], [PY_STDLIB_MOD_SET_NA([_darwin], [_scproxy])],
   [Emscripten], [
     dnl subprocess and multiprocessing are not supported (no fork syscall).
     dnl curses and tkinter user interface are not available.
@@ -8347,6 +8348,7 @@ AS_CASE([$ac_sys_system],
       [_multiprocessing],
       [_posixshmem],
       [_posixsubprocess],
+      [_darwin],
       [_scproxy],
       [_tkinter],
       [_interpreters],
@@ -8375,6 +8377,7 @@ AS_CASE([$ac_sys_system],
       [_multiprocessing],
       [_posixshmem],
       [_posixsubprocess],
+      [_darwin],
       [_scproxy],
       [_tkinter],
       [_interpreters],
@@ -8402,7 +8405,7 @@ AS_CASE([$ac_sys_system],
       [xxlimited_3_13],
     )
   ],
-  [PY_STDLIB_MOD_SET_NA([_scproxy])]
+  [PY_STDLIB_MOD_SET_NA([_darwin], [_scproxy])]
 )
 
 dnl AC_MSG_NOTICE([m4_set_list([_PY_STDLIB_MOD_SET_NA])])
@@ -8529,6 +8532,9 @@ PY_STDLIB_MOD([grp], [],
    { test "$ac_cv_func_getgrgid" = "yes" || test "$ac_cv_func_getgrgid_r" = "yes"; }])
 PY_STDLIB_MOD([pwd], [], [test "$ac_cv_func_getpwuid" = yes -o "$ac_cv_func_getpwuid_r" = yes])
 PY_STDLIB_MOD([resource], [], [test "$ac_cv_header_sys_resource_h" = yes])
+PY_STDLIB_MOD([_darwin],
+  [test "$ac_sys_system" = "Darwin"], [],
+  [], [-framework Foundation])
 PY_STDLIB_MOD([_scproxy],
   [test "$ac_sys_system" = "Darwin"], [],
   [], [-framework SystemConfiguration -framework CoreFoundation])

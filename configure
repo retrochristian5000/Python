@@ -757,6 +757,8 @@ MODULE_SYSLOG_FALSE
 MODULE_SYSLOG_TRUE
 MODULE__SCPROXY_FALSE
 MODULE__SCPROXY_TRUE
+MODULE__DARWIN_FALSE
+MODULE__DARWIN_TRUE
 MODULE_RESOURCE_FALSE
 MODULE_RESOURCE_TRUE
 MODULE_PWD_FALSE
@@ -35269,11 +35271,13 @@ case $ac_sys_system in #(
   AIX) :
 
 
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
  ;; #(
   VxWorks*) :
 
 
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
     py_cv_module_termios=n/a
     py_cv_module_grp=n/a
@@ -35290,6 +35294,7 @@ case $ac_sys_system in #(
     py_cv_module__multiprocessing=n/a
     py_cv_module__posixshmem=n/a
     py_cv_module__posixsubprocess=n/a
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
     py_cv_module__tkinter=n/a
     py_cv_module_grp=n/a
@@ -35304,16 +35309,19 @@ case $ac_sys_system in #(
   CYGWIN*) :
 
 
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
  ;; #(
   QNX*) :
 
 
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
  ;; #(
   FreeBSD*) :
 
 
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
  ;; #(
   Emscripten) :
@@ -35327,6 +35335,7 @@ case $ac_sys_system in #(
     py_cv_module__multiprocessing=n/a
     py_cv_module__posixshmem=n/a
     py_cv_module__posixsubprocess=n/a
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
     py_cv_module__tkinter=n/a
     py_cv_module__interpreters=n/a
@@ -35355,6 +35364,7 @@ case $ac_sys_system in #(
     py_cv_module__multiprocessing=n/a
     py_cv_module__posixshmem=n/a
     py_cv_module__posixsubprocess=n/a
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
     py_cv_module__tkinter=n/a
     py_cv_module__interpreters=n/a
@@ -35385,6 +35395,7 @@ case $ac_sys_system in #(
   *) :
 
 
+    py_cv_module__darwin=n/a
     py_cv_module__scproxy=n/a
 
  ;;
@@ -36327,6 +36338,46 @@ fi
 
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $py_cv_module_resource" >&5
 printf "%s\n" "$py_cv_module_resource" >&6; }
+
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for stdlib extension module _darwin" >&5
+printf %s "checking for stdlib extension module _darwin... " >&6; }
+        if test "$py_cv_module__darwin" != "n/a"
+then :
+
+    if test "$ac_sys_system" = "Darwin"
+then :
+  if true
+then :
+  py_cv_module__darwin=yes
+else case e in #(
+  e) py_cv_module__darwin=missing ;;
+esac
+fi
+else case e in #(
+  e) py_cv_module__darwin=disabled ;;
+esac
+fi
+
+fi
+  as_fn_append MODULE_BLOCK "MODULE__DARWIN_STATE=$py_cv_module__darwin$as_nl"
+  if test "x$py_cv_module__darwin" = xyes
+then :
+
+
+    as_fn_append MODULE_BLOCK "MODULE__DARWIN_LDFLAGS=-framework Foundation$as_nl"
+
+fi
+   if test "$py_cv_module__darwin" = yes; then
+  MODULE__DARWIN_TRUE=
+  MODULE__DARWIN_FALSE='#'
+else
+  MODULE__DARWIN_TRUE='#'
+  MODULE__DARWIN_FALSE=
+fi
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $py_cv_module__darwin" >&5
+printf "%s\n" "$py_cv_module__darwin" >&6; }
 
 
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for stdlib extension module _scproxy" >&5
@@ -38795,6 +38846,10 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${MODULE_RESOURCE_TRUE}" && test -z "${MODULE_RESOURCE_FALSE}"; then
   as_fn_error $? "conditional \"MODULE_RESOURCE\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
+if test -z "${MODULE__DARWIN_TRUE}" && test -z "${MODULE__DARWIN_FALSE}"; then
+  as_fn_error $? "conditional \"MODULE__DARWIN\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${MODULE__SCPROXY_TRUE}" && test -z "${MODULE__SCPROXY_FALSE}"; then

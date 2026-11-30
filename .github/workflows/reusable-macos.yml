@@ -71,6 +71,10 @@ jobs:
         --fail-on-regression
         --fail-on-improvement
         --path-prefix="./"
+    - name: Check native Darwin Objective-C extension
+      run: |
+        ./python -c 'import _darwin; print(_darwin.process_info())'
+        ./python -m test test_darwin
     - name: Check Foundation property-list interoperability
       run: |
         fixture_dir="$(mktemp -d)"

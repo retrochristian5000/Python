@@ -427,3 +427,22 @@ Resources
   *  https://www.python.org/community/sigs/current/pythonmac-sig/
 
   *  https://devguide.python.org/
+
+Native Darwin process information (WHP extension)
+================================================
+
+The private macOS-only module ``_darwin`` is compiled as Objective-C with
+CPython's selected C compiler and links Foundation only for this extension.
+Its ``process_info()`` returns a tuple of three values: the OS product version
+as a (major, minor, patch) tuple, the advertised and active processor counts
+as a two-element tuple, and physical memory in bytes. These are system facts,
+not CPU affinity, process memory limits or a guaranteed build-job budget.
+
+Import and call this module only in a normal process, not after fork without
+exec. It is not used during interpreter startup or by platform.mac_ver(),
+which retains the existing fork-safe property-list path. The implementation
+uses an autorelease pool and typed Objective-C calls, without a foreign
+function bridge or architecture-specific message-send casts.
+
+References: https://developer.apple.com/documentation/foundation/processinfo
+and https://bugs.python.org/issue7895 and https://bugs.python.org/issue33725.
