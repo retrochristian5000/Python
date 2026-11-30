@@ -254,8 +254,11 @@ class CompileallTestsBase:
     @skipUnless(_have_multiprocessing, "requires multiprocessing")
     @mock.patch('concurrent.futures.ProcessPoolExecutor')
     def test_compile_pool_called(self, pool_mock):
+        executor = pool_mock.return_value.__enter__.return_value
+        executor._max_workers = 5
         compileall.compile_dir(self.directory, quiet=True, workers=5)
         self.assertTrue(pool_mock.called)
+        self.assertEqual(executor.map.call_args.kwargs['buffersize'], 10)
 
     def test_compile_workers_non_positive(self):
         with self.assertRaisesRegex(ValueError,
@@ -265,8 +268,45 @@ class CompileallTestsBase:
     @skipUnless(_have_multiprocessing, "requires multiprocessing")
     @mock.patch('concurrent.futures.ProcessPoolExecutor')
     def test_compile_workers_cpu_count(self, pool_mock):
+        executor = pool_mock.return_value.__enter__.return_value
+        executor._max_workers = 3
         compileall.compile_dir(self.directory, quiet=True, workers=0)
         self.assertEqual(pool_mock.call_args[1]['max_workers'], None)
+        self.assertEqual(executor.map.call_args.kwargs['buffersize'], 6)
+
+    @skipUnless(_have_multiprocessing, "requires multiprocessing")
+    def test_compile_pool_bounded_submission(self):
+        self.addCleanup(multiprocessing_cleanup_tests)
+        self.add_bad_source_file()
+        paths = [self.bad_source_path]
+        for i in range(40):
+            path = os.path.join(self.directory, f'bounded_{i}.py')
+            shutil.copyfile(self.source_path, path)
+            paths.append(path)
+
+        consumed = 0
+
+        def files():
+            nonlocal consumed
+            for path in paths:
+                consumed += 1
+                yield path
+
+        original_map = ProcessPoolExecutor.map
+
+        def checked_map(executor, *args, **kwargs):
+            results = original_map(executor, *args, **kwargs)
+            self.assertLessEqual(consumed, 16)
+            return results
+
+        with mock.patch('compileall._walk_dir', return_value=files()), \
+             mock.patch.object(ProcessPoolExecutor, 'map', checked_map):
+            self.assertFalse(compileall.compile_dir(self.directory,
+                                                   quiet=2, workers=2))
+
+        self.assertEqual(consumed, len(paths))
+        for path in paths[1:]:
+            self.assertTrue(os.path.isfile(importlib.util.cache_from_source(path)))
 
     @skipUnless(_have_multiprocessing, "requires multiprocessing")
     @mock.patch('concurrent.futures.ProcessPoolExecutor')

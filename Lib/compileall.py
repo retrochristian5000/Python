@@ -117,7 +117,9 @@ def compile_dir(dir, maxlevels=None, ddir=None, force=False,
                                            limit_sl_dest=limit_sl_dest,
                                            hardlink_dupes=hardlink_dupes),
                                    files,
-                                   chunksize=4)
+                                   chunksize=4,
+                                   # Bound queued chunks per worker.
+                                   buffersize=2 * executor._max_workers)
             success = min(results, default=True)
     else:
         for file in files:
