@@ -28,29 +28,30 @@ m4_ifdef(
 )dnl
 
 dnl Helpers for saving and restoring environment variables:
-dnl - _SAVE_VAR([VAR])         Helper for SAVE_ENV; stores VAR as save_VAR
-dnl - _RESTORE_VAR([VAR])      Helper for RESTORE_ENV; restores VAR from save_VAR
-dnl - SAVE_ENV                 Saves CFLAGS, LDFLAGS, LIBS, and CPPFLAGS
-dnl - RESTORE_ENV              Restores CFLAGS, LDFLAGS, LIBS, and CPPFLAGS
-dnl - WITH_SAVE_ENV([SCRIPT])  Runs SCRIPT wrapped with SAVE_ENV/RESTORE_ENV
-AC_DEFUN([_SAVE_VAR], [AS_VAR_COPY([save_][$1], [$1])])dnl
-AC_DEFUN([_RESTORE_VAR], [AS_VAR_COPY([$1], [save_][$1])])dnl
+dnl - _SAVE_VAR([VAR], [PREFIX]) / _RESTORE_VAR([VAR], [PREFIX])
+dnl - SAVE_ENV([PREFIX]) / RESTORE_ENV([PREFIX]) save and restore
+dnl   CFLAGS, CPPFLAGS, LDFLAGS and LIBS.
+dnl - WITH_SAVE_ENV([SCRIPT]) gives nested probes distinct save slots.
+AC_DEFUN([_SAVE_VAR], [AS_VAR_COPY([$2_][$1], [$1])])dnl
+AC_DEFUN([_RESTORE_VAR], [AS_VAR_COPY([$1], [$2_][$1])])dnl
 AC_DEFUN([SAVE_ENV],
-[_SAVE_VAR([CFLAGS])]
-[_SAVE_VAR([CPPFLAGS])]
-[_SAVE_VAR([LDFLAGS])]
-[_SAVE_VAR([LIBS])]
+[_SAVE_VAR([CFLAGS], [$1])]
+[_SAVE_VAR([CPPFLAGS], [$1])]
+[_SAVE_VAR([LDFLAGS], [$1])]
+[_SAVE_VAR([LIBS], [$1])]
 )dnl
 AC_DEFUN([RESTORE_ENV],
-[_RESTORE_VAR([CFLAGS])]
-[_RESTORE_VAR([CPPFLAGS])]
-[_RESTORE_VAR([LDFLAGS])]
-[_RESTORE_VAR([LIBS])]
+[_RESTORE_VAR([CFLAGS], [$1])]
+[_RESTORE_VAR([CPPFLAGS], [$1])]
+[_RESTORE_VAR([LDFLAGS], [$1])]
+[_RESTORE_VAR([LIBS], [$1])]
 )dnl
 AC_DEFUN([WITH_SAVE_ENV],
-[SAVE_ENV]
+[m4_pushdef([_py_save_prefix], m4_ifdef([_py_save_prefix],
+  [m4_defn([_py_save_prefix])[_nested]], [[save]]))dnl
+SAVE_ENV(_py_save_prefix)]
 [$1]
-[RESTORE_ENV]
+[RESTORE_ENV(_py_save_prefix)m4_popdef([_py_save_prefix])]
 )dnl
 
 dnl PY_CHECK_FUNC(FUNCTION, [INCLUDES], [AC_DEFINE-VAR])
@@ -5865,7 +5866,6 @@ dnl zstd 1.4.5 stabilised ZDICT_finalizeDictionary
 PKG_CHECK_MODULES([LIBZSTD], [libzstd >= 1.4.5], [have_libzstd=yes], [
   WITH_SAVE_ENV([
     CPPFLAGS="$CPPFLAGS $LIBZSTD_CFLAGS"
-    CFLAGS="$CFLAGS $LIBZSTD_CFLAGS"
     LIBS="$LIBS $LIBZSTD_LIBS"
     AC_SEARCH_LIBS([ZDICT_finalizeDictionary], [zstd], [
       AC_MSG_CHECKING([ZSTD_VERSION_NUMBER >= 1.4.5])
@@ -7370,9 +7370,9 @@ dnl backend already defines it, so only the other backends are probed.
 AS_CASE([$with_curses], [ncursesw|no], [], [
   dnl Use the adjusted CURSES_CFLAGS (e.g. macOS's -D_XOPEN_SOURCE_EXTENDED)
   dnl so the wide-character declarations are visible to the probe.  This runs
-  dnl inside an outer WITH_SAVE_ENV, whose single CPPFLAGS save slot is not
-  dnl reentrant, so save and restore CPPFLAGS with a dedicated variable here.
-  save_curses_cppflags=$CPPFLAGS
+  dnl inside an outer WITH_SAVE_ENV. The nested macro isolates the flags
+  dnl from the enclosing terminal-library checks.
+  WITH_SAVE_ENV([
   AS_VAR_APPEND([CPPFLAGS], [" $CURSES_CFLAGS"])
   AC_CACHE_CHECK([whether curses supports wide characters],
     [ac_cv_curses_wide],
@@ -7384,7 +7384,7 @@ AS_CASE([$with_curses], [ncursesw|no], [], [
       ]])],
       [ac_cv_curses_wide=yes],
       [ac_cv_curses_wide=no])])
-  CPPFLAGS=$save_curses_cppflags
+  ])
   dnl HAVE_NCURSESW marks the wide (cchar_t) curses API; its template comes
   dnl from the ncursesw pkg-config check above, so no description here.
   AS_VAR_IF([ac_cv_curses_wide], [yes], [AC_DEFINE([HAVE_NCURSESW], [1])])

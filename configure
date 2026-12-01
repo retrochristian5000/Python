@@ -24048,7 +24048,6 @@ save_LIBS=$LIBS
 
 
     CPPFLAGS="$CPPFLAGS $LIBZSTD_CFLAGS"
-    CFLAGS="$CFLAGS $LIBZSTD_CFLAGS"
     LIBS="$LIBS $LIBZSTD_LIBS"
     { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for library containing ZDICT_finalizeDictionary" >&5
 printf %s "checking for library containing ZDICT_finalizeDictionary... " >&6; }
@@ -24197,7 +24196,6 @@ save_LIBS=$LIBS
 
 
     CPPFLAGS="$CPPFLAGS $LIBZSTD_CFLAGS"
-    CFLAGS="$CFLAGS $LIBZSTD_CFLAGS"
     LIBS="$LIBS $LIBZSTD_LIBS"
     { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for library containing ZDICT_finalizeDictionary" >&5
 printf %s "checking for library containing ZDICT_finalizeDictionary... " >&6; }
@@ -31222,7 +31220,12 @@ case $with_curses in #(
      ;; #(
   *) :
 
-          save_curses_cppflags=$CPPFLAGS
+          save_nested_CFLAGS=$CFLAGS
+save_nested_CPPFLAGS=$CPPFLAGS
+save_nested_LDFLAGS=$LDFLAGS
+save_nested_LIBS=$LIBS
+
+
   as_fn_append CPPFLAGS " $CURSES_CFLAGS"
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether curses supports wide characters" >&5
 printf %s "checking whether curses supports wide characters... " >&6; }
@@ -31273,7 +31276,13 @@ esac
 fi
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_curses_wide" >&5
 printf "%s\n" "$ac_cv_curses_wide" >&6; }
-  CPPFLAGS=$save_curses_cppflags
+
+CFLAGS=$save_nested_CFLAGS
+CPPFLAGS=$save_nested_CPPFLAGS
+LDFLAGS=$save_nested_LDFLAGS
+LIBS=$save_nested_LIBS
+
+
       if test "x$ac_cv_curses_wide" = xyes
 then :
   printf "%s\n" "#define HAVE_NCURSESW 1" >>confdefs.h
