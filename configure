@@ -14981,6 +14981,15 @@ then :
 _ACEOF
 
 
+fi
+
+done
+
+if test "$ac_cv_header_execinfo_h" = yes ||
+       test "$ac_cv_header_link_h" = yes ||
+       test "$ac_cv_header_dlfcn_h" = yes
+then :
+
   for ac_func in backtrace dladdr1
 do :
   as_ac_var=`printf "%s\n" "ac_cv_func_$ac_func" | sed "$as_sed_sh"`
@@ -14999,8 +15008,6 @@ fi
 done
 
 fi
-
-done
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for libgcc frame registration functions" >&5
 printf %s "checking for libgcc frame registration functions... " >&6; }
@@ -16695,6 +16702,9 @@ fi
 # but real support was provided only in libffi v3.3.0.
 # See https://github.com/python/cpython/issues/125206 for more details.
 #
+if test "x$have_libffi" = xyes
+then :
+
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking libffi has complex type support" >&5
 printf %s "checking libffi has complex type support... " >&6; }
 if test ${ac_cv_ffi_complex_double_supported+y}
@@ -16766,6 +16776,8 @@ printf "%s\n" "$ac_cv_ffi_complex_double_supported" >&6; }
 if test "$ac_cv_ffi_complex_double_supported" = "yes"; then
 
 printf "%s\n" "#define _Py_FFI_SUPPORT_C_COMPLEX 1" >>confdefs.h
+
+fi
 
 fi
 

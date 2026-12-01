@@ -4036,7 +4036,10 @@ fi
 
 
 dnl for faulthandler
-AC_CHECK_HEADERS([execinfo.h link.h dlfcn.h], [
+AC_CHECK_HEADERS([execinfo.h link.h dlfcn.h])
+AS_IF([test "$ac_cv_header_execinfo_h" = yes ||
+       test "$ac_cv_header_link_h" = yes ||
+       test "$ac_cv_header_dlfcn_h" = yes], [
   AC_CHECK_FUNCS([backtrace dladdr1], [
     # dladdr1 requires -ldl
     ac_cv_require_ldl=yes
@@ -4469,6 +4472,7 @@ AS_VAR_IF([have_libffi], [yes], [
 # but real support was provided only in libffi v3.3.0.
 # See https://github.com/python/cpython/issues/125206 for more details.
 #
+AS_VAR_IF([have_libffi], [yes], [
 AC_CACHE_CHECK([libffi has complex type support], [ac_cv_ffi_complex_double_supported],
 [WITH_SAVE_ENV([
  CPPFLAGS="$CPPFLAGS $LIBFFI_CFLAGS"
@@ -4504,6 +4508,7 @@ if test "$ac_cv_ffi_complex_double_supported" = "yes"; then
     AC_DEFINE([_Py_FFI_SUPPORT_C_COMPLEX], [1],
               [Defined if _Complex C type can be used with libffi.])
 fi
+])
 
 # Check for native half-float type (_Float16).
 AC_CACHE_CHECK([for _Float16 support], [ac_cv_float16_supported],
