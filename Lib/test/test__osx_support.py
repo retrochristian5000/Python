@@ -7,10 +7,45 @@ import platform
 import stat
 import sys
 import unittest
+from unittest import mock
 
 from test.support import os_helper
 
 import _osx_support
+
+
+class Test_OSXBootstrapHelpers(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "requires POSIX shell")
+    def test_read_output_with_and_without_subprocess(self):
+        command = "printf out; printf err >&2"
+        for bootstrap in (False, True):
+            with self.subTest(bootstrap=bootstrap):
+                modules = {"subprocess": None} if bootstrap else {}
+                with mock.patch.dict(sys.modules, modules):
+                    self.assertEqual(_osx_support._read_output(command), "out")
+                    self.assertEqual(
+                        _osx_support._read_output(command, True), "outerr")
+                    self.assertIsNone(_osx_support._read_output("exit 1"))
+
+    def test_failed_sysroot_probe_is_not_cached(self):
+        with mock.patch.object(_osx_support, "_cache_default_sysroot", None):
+            with mock.patch.object(_osx_support, "_read_output",
+                                   side_effect=[None, "#include <...>\n"
+                                                " /SDK/Test.sdk/usr/include\n"
+                                                "End of search list.\n"]):
+                self.assertEqual(_osx_support._default_sysroot("cc"), "/")
+                self.assertIsNone(_osx_support._cache_default_sysroot)
+                self.assertEqual(_osx_support._default_sysroot("cc"),
+                                 "/SDK/Test.sdk")
+
+    def test_arch_override_at_end_of_flags(self):
+        config = {"CFLAGS": "-O2 -arch arm64",
+                  "LDFLAGS": "-arch arm64e"}
+        with mock.patch.dict(os.environ, {"ARCHFLAGS": "-arch x86_64"}):
+            _osx_support._override_all_archs(config)
+        self.assertEqual(config["CFLAGS"].split(), ["-O2", "-arch", "x86_64"])
+        self.assertEqual(config["LDFLAGS"].split(), ["-arch", "x86_64"])
+
 
 @unittest.skipUnless(sys.platform.startswith("darwin"), "requires OS X")
 class Test_OSXSupport(unittest.TestCase):

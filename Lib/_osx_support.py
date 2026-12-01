@@ -54,25 +54,45 @@ def _find_executable(executable, path=None):
 
 
 def _read_output(commandstring, capture_stderr=False):
-    """Output from successful command execution or None"""
-    # Similar to os.popen(commandstring, "r").read(),
-    # but without actually using os.popen because that
-    # function is not usable during python bootstrap.
-    # tempfile is also not available then.
-    import contextlib
+    """Output from successful command execution or None."""
     try:
-        import tempfile
-        fp = tempfile.NamedTemporaryFile()
+        import subprocess
     except ImportError:
-        fp = open("/tmp/_osx_support.%s"%(
-            os.getpid(),), "w+b")
-
-    with contextlib.closing(fp) as fp:
-        if capture_stderr:
-            cmd = "%s >'%s' 2>&1" % (commandstring, fp.name)
+        # The bootstrap interpreter may not yet have _posixsubprocess.
+        # Reserve a private directory without relying on tempfile or random.
+        for attempt in range(100):
+            directory = f"/tmp/_osx_support.{os.getpid()}.{attempt}"
+            try:
+                os.mkdir(directory, 0o700)
+            except FileExistsError:
+                continue
+            break
         else:
-            cmd = "%s 2>/dev/null >'%s'" % (commandstring, fp.name)
-        return fp.read().decode('utf-8').strip() if not os.system(cmd) else None
+            return None
+        filename = os.path.join(directory, "output")
+        try:
+            with open(filename, "w+b") as fp:
+                stderr = "2>&1" if capture_stderr else "2>/dev/null"
+                if os.system(f"({commandstring}) >'{filename}' {stderr}"):
+                    return None
+                return fp.read().decode("utf-8").strip()
+        finally:
+            try:
+                os.unlink(filename)
+            except FileNotFoundError:
+                pass
+            os.rmdir(directory)
+
+    try:
+        result = subprocess.run(
+            commandstring, shell=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if capture_stderr else subprocess.DEVNULL,
+            check=False)
+    except OSError:
+        return None
+    if result.returncode:
+        return None
+    return result.stdout.decode("utf-8").strip()
 
 
 def _find_build_tool(toolname):
@@ -159,6 +179,10 @@ def _default_sysroot(cc):
         return _cache_default_sysroot
 
     contents = _read_output('%s -c -E -v - </dev/null' % (cc,), True)
+    if contents is None:
+        # A failed compiler probe is not a successful SDK discovery.
+        # Do not cache it, so a repaired compiler can be tried again.
+        return '/'
     in_incdirs = False
     for line in contents.splitlines():
         if line.startswith("#include <...>"):
@@ -265,7 +289,7 @@ def _remove_universal_flags(_config_vars):
         # Do not alter a config var explicitly overridden by env var
         if cv in _config_vars and cv not in os.environ:
             flags = _config_vars[cv]
-            flags = re.sub(r'-arch\s+\w+\s', ' ', flags, flags=re.ASCII)
+            flags = re.sub(r'(?<!\S)-arch\s+\w+(?:\s|$)', ' ', flags, flags=re.ASCII)
             flags = re.sub(r'-isysroot\s*\S+', ' ', flags)
             _save_modified_value(_config_vars, cv, flags)
 
@@ -306,7 +330,7 @@ def _remove_unsupported_archs(_config_vars):
             for cv in _UNIVERSAL_CONFIG_VARS:
                 if cv in _config_vars and cv not in os.environ:
                     flags = _config_vars[cv]
-                    flags = re.sub(r'-arch\s+ppc\w*\s', ' ', flags)
+                    flags = re.sub(r'(?<!\S)-arch\s+ppc\w*(?:\s|$)', ' ', flags)
                     _save_modified_value(_config_vars, cv, flags)
 
     return _config_vars
@@ -322,7 +346,7 @@ def _override_all_archs(_config_vars):
         for cv in _UNIVERSAL_CONFIG_VARS:
             if cv in _config_vars and '-arch' in _config_vars[cv]:
                 flags = _config_vars[cv]
-                flags = re.sub(r'-arch\s+\w+\s', ' ', flags)
+                flags = re.sub(r'(?<!\S)-arch\s+\w+(?:\s|$)', ' ', flags)
                 flags = flags + ' ' + arch
                 _save_modified_value(_config_vars, cv, flags)
 
