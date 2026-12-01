@@ -33,3 +33,34 @@ References:
 - GNU Fortran IEEE modules:
   https://gcc.gnu.org/onlinedocs/gcc-14.2.0/gfortran/IEEE-modules.html
 - Python math API: https://docs.python.org/3/library/math.html
+
+## Float rounding diagnostic
+
+From the source root, with GNU Fortran and a built native CPython:
+
+```sh
+work=$(mktemp -d)
+gfortran -std=f2008 -O0 -fcheck=all -fno-unsafe-math-optimizations \
+    -frounding-math -fsignaling-nans Tools/build/fortran/rounding_reference.f90 \
+    -o "$work/rounding" &&
+    "$work/rounding" > "$work/rounding-vectors" &&
+    ./python Tools/build/fortran/check_rounding_reference.py < "$work/rounding-vectors"
+```
+
+The expected total is 2276 reference vectors (1884 decimal and 392 integer)
+and 20 API boundary checks. The oracle decomposes each binary64 input into
+an exact integer numerator and power-of-two denominator, then uses integer
+quotient/remainder arithmetic for ties-to-even. The vector range is bounded
+to keep all intermediate integers representable in int64. The final decimal
+result uses one correctly rounded division or exact integer conversion.
+The diagnostic checks both sides of decimal halfway points, negative values,
+signed zeros, and the integer precision boundary. Extreme ndigits,
+subnormal inputs and nonfinite API cases are checked separately in Python.
+
+The fallback double_round implementation in Objects/floatobject.c can
+introduce false halfway cases when scaling in binary64 (for example,
+rounding the binary64 representation of 0.15 to one decimal place).
+The diagnostic tests the active interpreter implementation; it does not
+force the fallback. No production arithmetic is changed by this diagnostic.
+
+Python round contract: https://docs.python.org/3/library/functions.html#round
