@@ -3197,12 +3197,22 @@ dnl assume C99 compilers provide ANSI C headers
 AC_DEFINE([STDC_HEADERS], [1],
           [Define to 1 if you have the ANSI C header files.])
 
+# Linux kernel UAPI headers are not usable as native Apple SDK interfaces.
+# Keep capability probes on other systems (some provide compatibility APIs).
+# host_os is the canonical host, including cross builds and MACHDEP overrides.
+AS_CASE([$host_os],
+  [darwin*|ios*|tvos*|watchos*|macos*], [py_check_linux_uapi=no],
+  [py_check_linux_uapi=yes])
+
 # checks for header files
+AS_IF([test "$py_check_linux_uapi" = yes], [
+  AC_CHECK_HEADERS([asm/types.h linux/auxvec.h linux/fs.h linux/limits.h linux/memfd.h \
+    linux/netfilter_ipv4.h linux/random.h linux/soundcard.h linux/sched.h linux/tipc.h linux/wait.h])
+])
 AC_CHECK_HEADERS([ \
-  alloca.h asm/types.h bluetooth.h conio.h direct.h dlfcn.h endian.h errno.h fcntl.h grp.h \
-  io.h langinfo.h libintl.h libutil.h linux/auxvec.h sys/auxv.h linux/fs.h linux/limits.h linux/memfd.h \
-  linux/netfilter_ipv4.h linux/random.h linux/soundcard.h linux/sched.h \
-  linux/tipc.h linux/wait.h netdb.h net/ethernet.h netinet/in.h netpacket/packet.h poll.h process.h pthread.h pty.h \
+  alloca.h bluetooth.h conio.h direct.h dlfcn.h endian.h errno.h fcntl.h grp.h \
+  io.h langinfo.h libintl.h libutil.h sys/auxv.h \
+  netdb.h net/ethernet.h netinet/in.h netpacket/packet.h poll.h process.h pthread.h pty.h \
   sched.h setjmp.h shadow.h signal.h spawn.h sys/audioio.h sys/bsdtty.h sys/devpoll.h \
   sys/endian.h sys/epoll.h sys/event.h sys/eventfd.h sys/file.h sys/ioctl.h sys/kern_control.h \
   sys/loadavg.h sys/lock.h sys/memfd.h sys/mkdev.h sys/mman.h sys/modem.h sys/param.h sys/pidfd.h sys/poll.h \
@@ -3244,7 +3254,17 @@ AC_CHECK_HEADERS([net/if.h], [], [],
 
 # On Linux, netlink.h requires asm/types.h
 # On FreeBSD, netlink.h is located in netlink/netlink.h
-AC_CHECK_HEADERS([linux/netlink.h netlink/netlink.h], [], [], [
+AS_IF([test "$py_check_linux_uapi" = yes], [
+AC_CHECK_HEADERS([linux/netlink.h], [], [], [
+#ifdef HAVE_ASM_TYPES_H
+#include <asm/types.h>
+#endif
+#ifdef HAVE_SYS_SOCKET_H
+#include <sys/socket.h>
+#endif
+])
+])
+AC_CHECK_HEADERS([netlink/netlink.h], [], [], [
 #ifdef HAVE_ASM_TYPES_H
 #include <asm/types.h>
 #endif
@@ -3254,6 +3274,7 @@ AC_CHECK_HEADERS([linux/netlink.h netlink/netlink.h], [], [], [
 ])
 
 # On Linux, qrtr.h requires asm/types.h
+AS_IF([test "$py_check_linux_uapi" = yes], [
 AC_CHECK_HEADERS([linux/qrtr.h], [], [], [
 #ifdef HAVE_ASM_TYPES_H
 #include <asm/types.h>
@@ -3262,17 +3283,27 @@ AC_CHECK_HEADERS([linux/qrtr.h], [], [], [
 #include <sys/socket.h>
 #endif
 ])
-
+])
+AS_IF([test "$py_check_linux_uapi" = yes], [
 AC_CHECK_HEADERS([linux/vm_sockets.h], [], [], [
 #ifdef HAVE_SYS_SOCKET_H
 #include <sys/socket.h>
 #endif
 ])
-
+])
 # On Linux, can.h, can/bcm.h, can/isotp.h, can/j1939.h, can/raw.h require sys/socket.h
 # On NetBSD, netcan/can.h requires sys/socket.h
+AS_IF([test "$py_check_linux_uapi" = yes], [
 AC_CHECK_HEADERS(
-[linux/can.h linux/can/bcm.h linux/can/isotp.h linux/can/j1939.h linux/can/raw.h netcan/can.h],
+[linux/can.h linux/can/bcm.h linux/can/isotp.h linux/can/j1939.h linux/can/raw.h],
+[], [], [
+#ifdef HAVE_SYS_SOCKET_H
+#include <sys/socket.h>
+#endif
+])
+])
+AC_CHECK_HEADERS(
+[netcan/can.h],
 [], [], [
 #ifdef HAVE_SYS_SOCKET_H
 #include <sys/socket.h>
@@ -5149,6 +5180,7 @@ if test "$ipv6" = "yes" -a "$ipv6lib" != "none"; then
 fi
 
 
+AS_IF([test "$py_check_linux_uapi" = yes && test "$ac_cv_header_linux_can_raw_h" = yes], [
 AC_CACHE_CHECK([CAN_RAW_FD_FRAMES], [ac_cv_can_raw_fd_frames], [
 AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[ /* CAN_RAW_FD_FRAMES available check */
 @%:@include <linux/can/raw.h>]],
@@ -5171,6 +5203,7 @@ AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 AS_VAR_IF([ac_cv_can_raw_join_filters], [yes], [
     AC_DEFINE([HAVE_LINUX_CAN_RAW_JOIN_FILTERS], [1],
               [Define if compiling using Linux 4.1 or later.])
+])
 ])
 
 # Check for --with-doc-strings
@@ -5956,7 +5989,7 @@ AC_CHECK_DECLS([UT_NAMESIZE],
               [],
               [@%:@include <utmp.h>])
 # musl libc redefines struct prctl_mm_map and conflicts with linux/prctl.h
-AS_IF([test "$ac_cv_libc" != musl], [
+AS_IF([test "$py_check_linux_uapi" = yes && test "$ac_cv_libc" != musl], [
 AC_CHECK_DECLS([PR_SET_VMA_ANON_NAME],
               [AC_DEFINE([_Py_HAVE_PR_SET_VMA_ANON_NAME], [1],
                          [Define if you have the 'PR_SET_VMA_ANON_NAME' constant.])],
@@ -6267,6 +6300,7 @@ if test $ac_cv_struct_sockaddr_storage = yes; then
       [struct sockaddr_storage (sys/socket.h)])
 fi
 
+AS_IF([test "$py_check_linux_uapi" = yes], [
 AC_CACHE_CHECK([for sockaddr_alg], [ac_cv_struct_sockaddr_alg],
 AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #		include <sys/types.h>
@@ -6278,6 +6312,7 @@ if test $ac_cv_struct_sockaddr_alg = yes; then
 	AC_DEFINE([HAVE_SOCKADDR_ALG], [1],
       [struct sockaddr_alg (linux/if_alg.h)])
 fi
+])
 
 # checks for compiler characteristics
 
@@ -7895,6 +7930,7 @@ AS_VAR_IF([ac_cv_dirent_d_type], [yes], [
 ])
 
 # check if the Linux getrandom() syscall is available
+AS_IF([test "$py_check_linux_uapi" = yes && test "$ac_cv_header_linux_random_h" = yes], [
 AC_CACHE_CHECK([for the Linux getrandom() syscall], [ac_cv_getrandom_syscall], [
 AC_LINK_IFELSE(
 [
@@ -7919,6 +7955,7 @@ AC_LINK_IFELSE(
 AS_VAR_IF([ac_cv_getrandom_syscall], [yes], [
     AC_DEFINE([HAVE_GETRANDOM_SYSCALL], [1],
               [Define to 1 if the Linux getrandom() syscall is available])
+])
 ])
 
 # check if the getrandom() function is available

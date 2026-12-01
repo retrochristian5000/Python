@@ -11898,17 +11898,92 @@ fi
 printf "%s\n" "#define STDC_HEADERS 1" >>confdefs.h
 
 
-# checks for header files
-ac_fn_c_check_header_compile "$LINENO" "alloca.h" "ac_cv_header_alloca_h" "$ac_includes_default"
-if test "x$ac_cv_header_alloca_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_ALLOCA_H 1" >>confdefs.h
+# Linux kernel UAPI headers are not usable as native Apple SDK interfaces.
+# Keep capability probes on other systems (some provide compatibility APIs).
+# host_os is the canonical host, including cross builds and MACHDEP overrides.
+case $host_os in #(
+  darwin*|ios*|tvos*|watchos*|macos*) :
+    py_check_linux_uapi=no ;; #(
+  *) :
+    py_check_linux_uapi=yes ;;
+esac
 
-fi
+# checks for header files
+if test "$py_check_linux_uapi" = yes
+then :
+
 ac_fn_c_check_header_compile "$LINENO" "asm/types.h" "ac_cv_header_asm_types_h" "$ac_includes_default"
 if test "x$ac_cv_header_asm_types_h" = xyes
 then :
   printf "%s\n" "#define HAVE_ASM_TYPES_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/auxvec.h" "ac_cv_header_linux_auxvec_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_auxvec_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_AUXVEC_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/fs.h" "ac_cv_header_linux_fs_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_fs_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_FS_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/limits.h" "ac_cv_header_linux_limits_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_limits_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_LIMITS_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/memfd.h" "ac_cv_header_linux_memfd_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_memfd_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_MEMFD_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/netfilter_ipv4.h" "ac_cv_header_linux_netfilter_ipv4_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_netfilter_ipv4_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_NETFILTER_IPV4_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/random.h" "ac_cv_header_linux_random_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_random_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_RANDOM_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/soundcard.h" "ac_cv_header_linux_soundcard_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_soundcard_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_SOUNDCARD_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/sched.h" "ac_cv_header_linux_sched_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_sched_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_SCHED_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/tipc.h" "ac_cv_header_linux_tipc_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_tipc_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_TIPC_H 1" >>confdefs.h
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "linux/wait.h" "ac_cv_header_linux_wait_h" "$ac_includes_default"
+if test "x$ac_cv_header_linux_wait_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_LINUX_WAIT_H 1" >>confdefs.h
+
+fi
+
+fi
+ac_fn_c_check_header_compile "$LINENO" "alloca.h" "ac_cv_header_alloca_h" "$ac_includes_default"
+if test "x$ac_cv_header_alloca_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_ALLOCA_H 1" >>confdefs.h
 
 fi
 ac_fn_c_check_header_compile "$LINENO" "bluetooth.h" "ac_cv_header_bluetooth_h" "$ac_includes_default"
@@ -11983,70 +12058,10 @@ then :
   printf "%s\n" "#define HAVE_LIBUTIL_H 1" >>confdefs.h
 
 fi
-ac_fn_c_check_header_compile "$LINENO" "linux/auxvec.h" "ac_cv_header_linux_auxvec_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_auxvec_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_AUXVEC_H 1" >>confdefs.h
-
-fi
 ac_fn_c_check_header_compile "$LINENO" "sys/auxv.h" "ac_cv_header_sys_auxv_h" "$ac_includes_default"
 if test "x$ac_cv_header_sys_auxv_h" = xyes
 then :
   printf "%s\n" "#define HAVE_SYS_AUXV_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/fs.h" "ac_cv_header_linux_fs_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_fs_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_FS_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/limits.h" "ac_cv_header_linux_limits_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_limits_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_LIMITS_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/memfd.h" "ac_cv_header_linux_memfd_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_memfd_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_MEMFD_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/netfilter_ipv4.h" "ac_cv_header_linux_netfilter_ipv4_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_netfilter_ipv4_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_NETFILTER_IPV4_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/random.h" "ac_cv_header_linux_random_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_random_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_RANDOM_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/soundcard.h" "ac_cv_header_linux_soundcard_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_soundcard_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_SOUNDCARD_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/sched.h" "ac_cv_header_linux_sched_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_sched_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_SCHED_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/tipc.h" "ac_cv_header_linux_tipc_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_tipc_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_TIPC_H 1" >>confdefs.h
-
-fi
-ac_fn_c_check_header_compile "$LINENO" "linux/wait.h" "ac_cv_header_linux_wait_h" "$ac_includes_default"
-if test "x$ac_cv_header_linux_wait_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_LINUX_WAIT_H 1" >>confdefs.h
 
 fi
 ac_fn_c_check_header_compile "$LINENO" "netdb.h" "ac_cv_header_netdb_h" "$ac_includes_default"
@@ -12746,6 +12761,9 @@ fi
 
 # On Linux, netlink.h requires asm/types.h
 # On FreeBSD, netlink.h is located in netlink/netlink.h
+if test "$py_check_linux_uapi" = yes
+then :
+
 ac_fn_c_check_header_compile "$LINENO" "linux/netlink.h" "ac_cv_header_linux_netlink_h" "
 #ifdef HAVE_ASM_TYPES_H
 #include <asm/types.h>
@@ -12758,6 +12776,8 @@ ac_fn_c_check_header_compile "$LINENO" "linux/netlink.h" "ac_cv_header_linux_net
 if test "x$ac_cv_header_linux_netlink_h" = xyes
 then :
   printf "%s\n" "#define HAVE_LINUX_NETLINK_H 1" >>confdefs.h
+
+fi
 
 fi
 ac_fn_c_check_header_compile "$LINENO" "netlink/netlink.h" "ac_cv_header_netlink_netlink_h" "
@@ -12777,6 +12797,9 @@ fi
 
 
 # On Linux, qrtr.h requires asm/types.h
+if test "$py_check_linux_uapi" = yes
+then :
+
 ac_fn_c_check_header_compile "$LINENO" "linux/qrtr.h" "ac_cv_header_linux_qrtr_h" "
 #ifdef HAVE_ASM_TYPES_H
 #include <asm/types.h>
@@ -12792,6 +12815,11 @@ then :
 
 fi
 
+fi
+
+
+if test "$py_check_linux_uapi" = yes
+then :
 
 ac_fn_c_check_header_compile "$LINENO" "linux/vm_sockets.h" "ac_cv_header_linux_vm_sockets_h" "
 #ifdef HAVE_SYS_SOCKET_H
@@ -12805,9 +12833,14 @@ then :
 
 fi
 
+fi
+
 
 # On Linux, can.h, can/bcm.h, can/isotp.h, can/j1939.h, can/raw.h require sys/socket.h
 # On NetBSD, netcan/can.h requires sys/socket.h
+if test "$py_check_linux_uapi" = yes
+then :
+
 ac_fn_c_check_header_compile "$LINENO" "linux/can.h" "ac_cv_header_linux_can_h" "
 #ifdef HAVE_SYS_SOCKET_H
 #include <sys/socket.h>
@@ -12861,6 +12894,8 @@ ac_fn_c_check_header_compile "$LINENO" "linux/can/raw.h" "ac_cv_header_linux_can
 if test "x$ac_cv_header_linux_can_raw_h" = xyes
 then :
   printf "%s\n" "#define HAVE_LINUX_CAN_RAW_H 1" >>confdefs.h
+
+fi
 
 fi
 ac_fn_c_check_header_compile "$LINENO" "netcan/can.h" "ac_cv_header_netcan_can_h" "
@@ -19728,6 +19763,9 @@ fi
 fi
 
 
+if test "$py_check_linux_uapi" = yes && test "$ac_cv_header_linux_can_raw_h" = yes
+then :
+
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking CAN_RAW_FD_FRAMES" >&5
 printf %s "checking CAN_RAW_FD_FRAMES... " >&6; }
 if test ${ac_cv_can_raw_fd_frames+y}
@@ -19807,6 +19845,8 @@ then :
 
 printf "%s\n" "#define HAVE_LINUX_CAN_RAW_JOIN_FILTERS 1" >>confdefs.h
 
+
+fi
 
 fi
 
@@ -25282,7 +25322,7 @@ printf "%s\n" "#define HAVE_UT_NAMESIZE 1" >>confdefs.h
 fi
 
 # musl libc redefines struct prctl_mm_map and conflicts with linux/prctl.h
-if test "$ac_cv_libc" != musl
+if test "$py_check_linux_uapi" = yes && test "$ac_cv_libc" != musl
 then :
 
 ac_fn_check_decl "$LINENO" "PR_SET_VMA_ANON_NAME" "ac_cv_have_decl_PR_SET_VMA_ANON_NAME" "#include <linux/prctl.h>
@@ -26706,6 +26746,9 @@ printf "%s\n" "#define HAVE_SOCKADDR_STORAGE 1" >>confdefs.h
 
 fi
 
+if test "$py_check_linux_uapi" = yes
+then :
+
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for sockaddr_alg" >&5
 printf %s "checking for sockaddr_alg... " >&6; }
 if test ${ac_cv_struct_sockaddr_alg+y}
@@ -26741,6 +26784,8 @@ printf "%s\n" "$ac_cv_struct_sockaddr_alg" >&6; }
 if test $ac_cv_struct_sockaddr_alg = yes; then
 
 printf "%s\n" "#define HAVE_SOCKADDR_ALG 1" >>confdefs.h
+
+fi
 
 fi
 
@@ -34335,6 +34380,9 @@ printf "%s\n" "#define HAVE_DIRENT_D_TYPE 1" >>confdefs.h
 fi
 
 # check if the Linux getrandom() syscall is available
+if test "$py_check_linux_uapi" = yes && test "$ac_cv_header_linux_random_h" = yes
+then :
+
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for the Linux getrandom() syscall" >&5
 printf %s "checking for the Linux getrandom() syscall... " >&6; }
 if test ${ac_cv_getrandom_syscall+y}
@@ -34383,6 +34431,8 @@ then :
 
 printf "%s\n" "#define HAVE_GETRANDOM_SYSCALL 1" >>confdefs.h
 
+
+fi
 
 fi
 
