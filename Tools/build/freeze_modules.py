@@ -589,8 +589,8 @@ def regen_makefile(modules):
             freezecmd = '$(FREEZE_MODULE)'
             freezedep = '$(FREEZE_MODULE_DEPS)'
 
-        freeze = (f'{freezecmd} {src.frozenid} '
-                    f'$(srcdir)/{pyfile} {frozen_header}')
+        freeze = (f'$(call FREEZE_MODULE_STABLE,{freezecmd},'
+                  f'{src.frozenid},$(srcdir)/{pyfile})')
         rules.extend([
             f'{frozen_header}: {pyfile} {freezedep}',
             f'\t{freeze}',

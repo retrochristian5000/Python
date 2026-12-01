@@ -3,6 +3,10 @@ Tests for `Makefile`.
 """
 
 import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 from test import support
 import sysconfig
@@ -16,6 +20,67 @@ if not os.path.exists(MAKEFILE) or not os.path.isfile(MAKEFILE):
 
 
 class TestMakefile(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "requires POSIX shell")
+    def test_frozen_header_stability(self):
+        make = shutil.which("gmake") or shutil.which("make")
+        if not make:
+            self.skipTest("GNU Make is unavailable")
+        version = subprocess.run([make, "--version"], capture_output=True)
+        if b"GNU Make" not in version.stdout:
+            self.skipTest("requires GNU Make")
+
+        # Exercise the actual generated Makefile recipe without a full build.
+        template = Path(MAKEFILE).read_text(encoding="utf-8")
+        start = template.index("define FREEZE_MODULE_STABLE\n")
+        end = template.index("\nendef", start) + len("\nendef")
+        macro = template[start:end]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Makefile").write_text(macro + """
+all: consumer
+frozen.h: input.txt generator.sh
+	$(call FREEZE_MODULE_STABLE,sh generator.sh,test,input.txt)
+consumer: frozen.h
+	cp frozen.h consumer
+	echo compiled >> compile.log
+""", encoding="utf-8")
+            source = root / "input.txt"
+            generator = root / "generator.sh"
+            header = root / "frozen.h"
+            consumer = root / "consumer"
+            log = root / "compile.log"
+            generator.write_text('cat "$2" > "$3"\n', encoding="utf-8")
+            source.write_text("initial\n", encoding="utf-8")
+            # Clear any parent Make jobserver/overrides.
+            env = os.environ.copy()
+            for key in ("MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEOVERRIDES"):
+                env.pop(key, None)
+
+            def build(check=True):
+                return subprocess.run([make, "-s", "all"], cwd=root, env=env,
+                                      capture_output=True, check=check)
+
+            build()
+            self.assertEqual(log.read_text(), "compiled\n")
+            # Guarantee an older header timestamp, even on coarse filesystems.
+            os.utime(header, (1, 1))
+            before = header.stat().st_mtime_ns
+            build()
+            self.assertEqual(header.stat().st_mtime_ns, before)
+            self.assertEqual(log.read_text(), "compiled\n")
+
+            source.write_text("changed\n", encoding="utf-8")
+            os.utime(consumer, (1, 1))
+            build()
+            self.assertEqual(consumer.read_text(), "changed\n")
+            self.assertEqual(log.read_text(), "compiled\ncompiled\n")
+
+            generator.write_text('echo bad > "$3"; exit 1\n', encoding="utf-8")
+            os.utime(header, (1, 1))
+            self.assertNotEqual(build(check=False).returncode, 0)
+            self.assertEqual(header.read_text(), "changed\n")
+            self.assertEqual(list(root.glob("frozen.h.tmp.*")), [])
+
     def list_test_dirs(self):
         result = []
         found_testsubdirs = False
