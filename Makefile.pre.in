@@ -489,6 +489,7 @@ PYTHON_OBJS=	\
 		Python/importdl.o \
 		Python/index_pool.o \
 		Python/initconfig.o \
+		Python/config_help.o \
 		Python/interpconfig.o \
 		Python/instrumentation.o \
 		Python/instruction_sequence.o \
@@ -1923,7 +1924,8 @@ Modules/_interpchannelsmodule.o: $(srcdir)/Modules/_interpchannelsmodule.c $(src
 
 Python/crossinterp.o: $(srcdir)/Python/crossinterp.c $(srcdir)/Python/crossinterp_data_lookup.h $(srcdir)/Python/crossinterp_exceptions.h
 
-Python/initconfig.o: $(srcdir)/Python/initconfig.c $(srcdir)/Python/config_common.h
+Python/initconfig.o: $(srcdir)/Python/initconfig.c $(srcdir)/Python/config_common.h $(srcdir)/Python/config_help.h
+Python/config_help.o: $(srcdir)/Python/config_help.c $(srcdir)/Python/config_help.h
 
 Python/interpconfig.o: $(srcdir)/Python/interpconfig.c $(srcdir)/Python/config_common.h
 
