@@ -2765,7 +2765,9 @@ TESTSUBDIRS=	idlelib/idle_test \
 		test/xmltestdata/c14n-20 \
 		test/zipimport_data
 
-COMPILEALL_OPTS=-j0
+# Keep bytecode workers bounded independently of GNU Make's jobserver.
+# Override explicitly with make COMPILEALL_OPTS=-jN install if desired.
+COMPILEALL_OPTS=-j1
 
 TEST_MODULES=@TEST_MODULES@
 
