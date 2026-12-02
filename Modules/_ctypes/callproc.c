@@ -853,7 +853,7 @@ static int _call_function_pointer(ctypes_state *st,
         cc = FFI_STDCALL;
 #endif
 
-#   ifdef USING_APPLE_OS_LIBFFI
+#   if HAVE_FFI_PREP_CIF_VAR && defined(USING_APPLE_OS_LIBFFI)
 #    ifdef HAVE_BUILTIN_AVAILABLE
 #      define HAVE_FFI_PREP_CIF_VAR_RUNTIME __builtin_available(macos 10.15, ios 13, watchos 6, tvos 13, *)
 #    else
@@ -873,7 +873,7 @@ static int _call_function_pointer(ctypes_state *st,
     bool is_variadic = (argtypecount != 0 && argcount > argtypecount);
     (void) is_variadic;
 
-#if defined(__APPLE__) && defined(__arm64__)
+#if defined(__APPLE__) && (defined(__arm64__) || defined(__arm64e__))
     if (is_variadic) {
         if (HAVE_FFI_PREP_CIF_VAR_RUNTIME) {
         } else {

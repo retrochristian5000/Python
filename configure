@@ -16606,130 +16606,197 @@ save_LDFLAGS=$LDFLAGS
 save_LIBS=$LIBS
 
 
-    CFLAGS="$CFLAGS $LIBFFI_CFLAGS"
-    LIBS="$LIBS $LIBFFI_LIBS"
+    CFLAGS="$LIBFFI_CFLAGS $CFLAGS"
+    LIBS="$LIBFFI_LIBS $LIBS"
 
+    # Check the selected libffi symbols, not only declarations.
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether the selected libffi can link basic calls" >&5
+printf %s "checking whether the selected libffi can link basic calls... " >&6; }
 
-
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for ffi_prep_cif_var" >&5
-printf %s "checking for ffi_prep_cif_var... " >&6; }
-if test ${ac_cv_func_ffi_prep_cif_var+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
 /* end confdefs.h.  */
 #include <ffi.h>
 int
 main (void)
 {
-void *x=ffi_prep_cif_var
+
+      ffi_status (*volatile prepare)(ffi_cif *, ffi_abi, unsigned int,
+                                     ffi_type *, ffi_type **) = ffi_prep_cif;
+      void (*volatile call)(ffi_cif *, void (*)(void), void *, void **) = ffi_call;
+      ffi_type *volatile type = &ffi_type_void;
+      return prepare == NULL || call == NULL || type == NULL;
+
   ;
   return 0;
 }
 _ACEOF
-if ac_fn_c_try_compile "$LINENO"
+if ac_fn_c_try_link "$LINENO"
 then :
-  ac_cv_func_ffi_prep_cif_var=yes
+  py_libffi_core=yes
 else case e in #(
-  e) ac_cv_func_ffi_prep_cif_var=no ;;
+  e) py_libffi_core=no ;;
 esac
 fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
-   ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_func_ffi_prep_cif_var" >&5
-printf "%s\n" "$ac_cv_func_ffi_prep_cif_var" >&6; }
-  if test "x$ac_cv_func_ffi_prep_cif_var" = xyes
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $py_libffi_core" >&5
+printf "%s\n" "$py_libffi_core" >&6; }
+
+
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether libffi provides ffi_prep_cif_var" >&5
+printf %s "checking whether libffi provides ffi_prep_cif_var... " >&6; }
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+#include <ffi.h>
+int
+main (void)
+{
+
+      ffi_status (*volatile fn)(ffi_cif *, ffi_abi, unsigned int,
+                                unsigned int, ffi_type *, ffi_type **) = ffi_prep_cif_var;
+      return fn == NULL;
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
 then :
+  py_libffi_ffi_prep_cif_var=yes
+else case e in #(
+  e) py_libffi_ffi_prep_cif_var=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $py_libffi_ffi_prep_cif_var" >&5
+printf "%s\n" "$py_libffi_ffi_prep_cif_var" >&6; }
+  if test "x$py_libffi_ffi_prep_cif_var" = xyes
+then :
+
 
 printf "%s\n" "#define HAVE_FFI_PREP_CIF_VAR 1" >>confdefs.h
 
+
 fi
 
 
 
 
 
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for ffi_prep_closure_loc" >&5
-printf %s "checking for ffi_prep_closure_loc... " >&6; }
-if test ${ac_cv_func_ffi_prep_closure_loc+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether libffi provides ffi_prep_closure_loc" >&5
+printf %s "checking whether libffi provides ffi_prep_closure_loc... " >&6; }
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
 /* end confdefs.h.  */
 #include <ffi.h>
 int
 main (void)
 {
-void *x=ffi_prep_closure_loc
+
+      ffi_status (*volatile fn)(ffi_closure *, ffi_cif *,
+                                void (*)(ffi_cif *, void *, void **, void *),
+                                void *, void *) = ffi_prep_closure_loc;
+      return fn == NULL;
+
   ;
   return 0;
 }
 _ACEOF
-if ac_fn_c_try_compile "$LINENO"
+if ac_fn_c_try_link "$LINENO"
 then :
-  ac_cv_func_ffi_prep_closure_loc=yes
+  py_libffi_ffi_prep_closure_loc=yes
 else case e in #(
-  e) ac_cv_func_ffi_prep_closure_loc=no ;;
+  e) py_libffi_ffi_prep_closure_loc=no ;;
 esac
 fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
-   ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_func_ffi_prep_closure_loc" >&5
-printf "%s\n" "$ac_cv_func_ffi_prep_closure_loc" >&6; }
-  if test "x$ac_cv_func_ffi_prep_closure_loc" = xyes
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $py_libffi_ffi_prep_closure_loc" >&5
+printf "%s\n" "$py_libffi_ffi_prep_closure_loc" >&6; }
+  if test "x$py_libffi_ffi_prep_closure_loc" = xyes
 then :
+
 
 printf "%s\n" "#define HAVE_FFI_PREP_CLOSURE_LOC 1" >>confdefs.h
 
+
 fi
 
 
 
 
 
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for ffi_closure_alloc" >&5
-printf %s "checking for ffi_closure_alloc... " >&6; }
-if test ${ac_cv_func_ffi_closure_alloc+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether libffi provides ffi_closure_alloc" >&5
+printf %s "checking whether libffi provides ffi_closure_alloc... " >&6; }
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
 /* end confdefs.h.  */
 #include <ffi.h>
 int
 main (void)
 {
-void *x=ffi_closure_alloc
+
+      void *(*volatile alloc)(size_t, void **) = ffi_closure_alloc;
+      void (*volatile release)(void *) = ffi_closure_free;
+      return alloc == NULL || release == NULL;
+
   ;
   return 0;
 }
 _ACEOF
-if ac_fn_c_try_compile "$LINENO"
+if ac_fn_c_try_link "$LINENO"
 then :
-  ac_cv_func_ffi_closure_alloc=yes
+  py_libffi_ffi_closure_alloc=yes
 else case e in #(
-  e) ac_cv_func_ffi_closure_alloc=no ;;
+  e) py_libffi_ffi_closure_alloc=no ;;
 esac
 fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
-   ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_func_ffi_closure_alloc" >&5
-printf "%s\n" "$ac_cv_func_ffi_closure_alloc" >&6; }
-  if test "x$ac_cv_func_ffi_closure_alloc" = xyes
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $py_libffi_ffi_closure_alloc" >&5
+printf "%s\n" "$py_libffi_ffi_closure_alloc" >&6; }
+  if test "x$py_libffi_ffi_closure_alloc" = xyes
 then :
+
 
 printf "%s\n" "#define HAVE_FFI_CLOSURE_ALLOC 1" >>confdefs.h
 
+
 fi
 
+
+
+    if test "$py_libffi_core" != yes
+then :
+
+      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: selected libffi headers and library cannot link basic calls" >&5
+printf "%s\n" "$as_me: WARNING: selected libffi headers and library cannot link basic calls" >&2;}
+      have_libffi=no
+
+elif test "$ctypes_malloc_closure" = no || test "$py_arm64e" = yes
+then :
+
+      if test "$py_libffi_ffi_closure_alloc" != yes
+then :
+
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: selected libffi lacks a usable closure allocation/free pair" >&5
+printf "%s\n" "$as_me: WARNING: selected libffi lacks a usable closure allocation/free pair" >&2;}
+        have_libffi=no
+
+fi
+
+fi
+    if test "$py_arm64e" = yes && test "$py_libffi_ffi_prep_closure_loc" != yes
+then :
+
+      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: arm64e requires ffi_prep_closure_loc in the selected libffi" >&5
+printf "%s\n" "$as_me: WARNING: arm64e requires ffi_prep_closure_loc in the selected libffi" >&2;}
+      have_libffi=no
+
+fi
+    # End selected libffi symbol checks.
 
 
 

@@ -74,6 +74,22 @@ AC_DEFUN([PY_CHECK_FUNC],
   AS_VAR_POPDEF([py_define])
 ])
 
+dnl PY_CHECK_LIBFFI_FUNC(FUNCTION, LINK-TEST)
+dnl Probe the selected library, not merely the declaration in ffi.h.
+AC_DEFUN([PY_CHECK_LIBFFI_FUNC], [
+  AS_VAR_PUSHDEF([py_var], [py_libffi_$1])
+  AS_VAR_PUSHDEF([py_define], [[HAVE_]m4_toupper($1)])
+  AC_MSG_CHECKING([whether libffi provides $1])
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([[@%:@include <ffi.h>]], [$2])],
+    [AS_VAR_SET([py_var], [yes])], [AS_VAR_SET([py_var], [no])])
+  AC_MSG_RESULT(AS_VAR_GET([py_var]))
+  AS_VAR_IF([py_var], [yes], [
+    AC_DEFINE([py_define], [1], [Define if you have the '$1' function.])
+  ])
+  AS_VAR_POPDEF([py_var])
+  AS_VAR_POPDEF([py_define])
+])
+
 dnl PY_CHECK_LIB(LIBRARY, FUNCTION, [ACTION-IF-FOUND], [ACTION-IF-NOT-FOUND], [OTHER-LIBRARIES])
 dnl Like AC_CHECK_LIB() but does not modify LIBS
 AC_DEFUN([PY_CHECK_LIB],
@@ -4482,12 +4498,51 @@ AS_VAR_IF([have_libffi], [yes], [
   AS_VAR_IF([ac_cv_lib_dl_dlopen], [yes], [AS_VAR_APPEND([LIBFFI_LIBS], [" -ldl"])])
 
   WITH_SAVE_ENV([
-    CFLAGS="$CFLAGS $LIBFFI_CFLAGS"
-    LIBS="$LIBS $LIBFFI_LIBS"
+    CFLAGS="$LIBFFI_CFLAGS $CFLAGS"
+    LIBS="$LIBFFI_LIBS $LIBS"
 
-    PY_CHECK_FUNC([ffi_prep_cif_var], [@%:@include <ffi.h>])
-    PY_CHECK_FUNC([ffi_prep_closure_loc], [@%:@include <ffi.h>])
-    PY_CHECK_FUNC([ffi_closure_alloc], [@%:@include <ffi.h>])
+    # Check the selected libffi symbols, not only declarations.
+    AC_MSG_CHECKING([whether the selected libffi can link basic calls])
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[@%:@include <ffi.h>]], [[
+      ffi_status (*volatile prepare)(ffi_cif *, ffi_abi, unsigned int,
+                                     ffi_type *, ffi_type **) = ffi_prep_cif;
+      void (*volatile call)(ffi_cif *, void (*)(void), void *, void **) = ffi_call;
+      ffi_type *volatile type = &ffi_type_void;
+      return prepare == NULL || call == NULL || type == NULL;
+    ]])], [py_libffi_core=yes], [py_libffi_core=no])
+    AC_MSG_RESULT([$py_libffi_core])
+    dnl Use a volatile typed function pointer so the linker cannot discard
+    dnl the reference. Do not execute any libffi code in these probes.
+    PY_CHECK_LIBFFI_FUNC([ffi_prep_cif_var], [[
+      ffi_status (*volatile fn)(ffi_cif *, ffi_abi, unsigned int,
+                                unsigned int, ffi_type *, ffi_type **) = ffi_prep_cif_var;
+      return fn == NULL;
+    ]])
+    PY_CHECK_LIBFFI_FUNC([ffi_prep_closure_loc], [[
+      ffi_status (*volatile fn)(ffi_closure *, ffi_cif *,
+                                void (*)(ffi_cif *, void *, void **, void *),
+                                void *, void *) = ffi_prep_closure_loc;
+      return fn == NULL;
+    ]])
+    PY_CHECK_LIBFFI_FUNC([ffi_closure_alloc], [[
+      void *(*volatile alloc)(size_t, void **) = ffi_closure_alloc;
+      void (*volatile release)(void *) = ffi_closure_free;
+      return alloc == NULL || release == NULL;
+    ]])
+    AS_IF([test "$py_libffi_core" != yes], [
+      AC_MSG_WARN([selected libffi headers and library cannot link basic calls])
+      have_libffi=no
+    ], [test "$ctypes_malloc_closure" = no || test "$py_arm64e" = yes], [
+      AS_IF([test "$py_libffi_ffi_closure_alloc" != yes], [
+        AC_MSG_WARN([selected libffi lacks a usable closure allocation/free pair])
+        have_libffi=no
+      ])
+    ])
+    AS_IF([test "$py_arm64e" = yes && test "$py_libffi_ffi_prep_closure_loc" != yes], [
+      AC_MSG_WARN([arm64e requires ffi_prep_closure_loc in the selected libffi])
+      have_libffi=no
+    ])
+    # End selected libffi symbol checks.
   ])
 ])
 
