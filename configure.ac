@@ -4608,31 +4608,31 @@ AS_VAR_IF([ac_cv_float16_supported], [yes],
           [AC_DEFINE([HAVE_FLOAT16], [1],
                      [Defined if _Float16 C type is supported])])
 
-dnl Check for libmpdec >= 2.5.0
-PKG_CHECK_MODULES([LIBMPDEC], [libmpdec >= 2.5.0], [have_mpdec=yes], [
-  WITH_SAVE_ENV([
-    CPPFLAGS="$CPPFLAGS $LIBMPDEC_CFLAGS"
-    LIBS="$LIBS $LIBMPDEC_LIBS"
-    AC_CHECK_HEADER([mpdecimal.h], [
-      AC_CHECK_LIB([mpdec], [mpd_version], [
-        AC_COMPILE_IFELSE([
-          AC_LANG_PROGRAM([
-            #include <mpdecimal.h>
-            #if MPD_VERSION_HEX < 0x02050000
-            #  error "mpdecimal 2.5.0 or higher required"
-            #endif
-          ], [])],
-          [have_mpdec=yes],
-          [have_mpdec=no])
-      ], [have_mpdec=no])
-    ], [have_mpdec=no])
-
-    AS_VAR_IF([have_mpdec], [yes], [
-     LIBMPDEC_CFLAGS=${LIBMPDEC_CFLAGS-""}
-     LIBMPDEC_LIBS=${LIBMPDEC_LIBS-"-lmpdec -lm"}
-    ])
-  ])
+# Discover libmpdec flags, then verify the selected provider.
+PKG_CHECK_MODULES([LIBMPDEC], [libmpdec >= 2.5.0], [:], [
+  LIBMPDEC_CFLAGS=${LIBMPDEC_CFLAGS-""}
+  LIBMPDEC_LIBS=${LIBMPDEC_LIBS:--lmpdec -lm}
 ])
+# Verify libmpdec headers and library together, without running target code.
+WITH_SAVE_ENV([
+  CFLAGS="$LIBMPDEC_CFLAGS $CFLAGS"
+  LIBS="$LIBMPDEC_LIBS $LIBS"
+  AC_MSG_CHECKING([whether the selected libmpdec can be linked])
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+    #include <mpdecimal.h>
+    #if !defined(MPD_VERSION_HEX) || MPD_VERSION_HEX < 0x02050000
+    #  error "mpdecimal 2.5.0 or higher required"
+    #endif
+  ]], [[
+    mpd_t *decimal = mpd_qnew();
+    if (decimal != NULL) {
+        mpd_del(decimal);
+    }
+    return mpd_version() == NULL;
+  ]])], [have_mpdec=yes], [have_mpdec=no])
+  AC_MSG_RESULT([$have_mpdec])
+])
+# End selected libmpdec probe.
 
 # Check whether _decimal should use a coroutine-local or thread-local context
 AC_MSG_CHECKING([for --with-decimal-contextvar])
@@ -8852,7 +8852,7 @@ PY_STDLIB_MOD([_decimal],
 
 AS_IF([test "$have_mpdec" = "no"],
       [AC_MSG_WARN([m4_normalize([
-         no system libmpdec found; falling back to pure-Python version
+         no usable libmpdec found (see config.log); falling back to pure-Python version
          for the decimal module])])])
 
 PY_STDLIB_MOD([_dbm],

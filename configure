@@ -16953,6 +16953,8 @@ printf "%s\n" "#define HAVE_FLOAT16 1" >>confdefs.h
 fi
 
 
+# Discover libmpdec flags, then verify the selected provider.
+
 pkg_failed=no
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for libmpdec >= 2.5.0" >&5
 printf %s "checking for libmpdec >= 2.5.0... " >&6; }
@@ -17012,239 +17014,74 @@ fi
         echo "$LIBMPDEC_PKG_ERRORS" >&5
 
 
-  save_CFLAGS=$CFLAGS
-save_CPPFLAGS=$CPPFLAGS
-save_LDFLAGS=$LDFLAGS
-save_LIBS=$LIBS
-
-
-    CPPFLAGS="$CPPFLAGS $LIBMPDEC_CFLAGS"
-    LIBS="$LIBS $LIBMPDEC_LIBS"
-    ac_fn_c_check_header_compile "$LINENO" "mpdecimal.h" "ac_cv_header_mpdecimal_h" "$ac_includes_default"
-if test "x$ac_cv_header_mpdecimal_h" = xyes
-then :
-
-      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for mpd_version in -lmpdec" >&5
-printf %s "checking for mpd_version in -lmpdec... " >&6; }
-if test ${ac_cv_lib_mpdec_mpd_version+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) ac_check_lib_save_LIBS=$LIBS
-LIBS="-lmpdec  $LIBS"
-cat confdefs.h - <<_ACEOF >conftest.$ac_ext
-/* end confdefs.h.  */
-
-/* Override any GCC internal prototype to avoid an error.
-   Use char because int might match the return type of a GCC
-   builtin and then its argument prototype would still apply.
-   The 'extern "C"' is for builds by C++ compilers;
-   although this is not generally supported in C code supporting it here
-   has little cost and some practical benefit (sr 110532).  */
-#ifdef __cplusplus
-extern "C"
-#endif
-char mpd_version (void);
-int
-main (void)
-{
-return mpd_version ();
-  ;
-  return 0;
-}
-_ACEOF
-if ac_fn_c_try_link "$LINENO"
-then :
-  ac_cv_lib_mpdec_mpd_version=yes
-else case e in #(
-  e) ac_cv_lib_mpdec_mpd_version=no ;;
-esac
-fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam \
-    conftest$ac_exeext conftest.$ac_ext
-LIBS=$ac_check_lib_save_LIBS ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_lib_mpdec_mpd_version" >&5
-printf "%s\n" "$ac_cv_lib_mpdec_mpd_version" >&6; }
-if test "x$ac_cv_lib_mpdec_mpd_version" = xyes
-then :
-
-        cat confdefs.h - <<_ACEOF >conftest.$ac_ext
-/* end confdefs.h.  */
-
-
-            #include <mpdecimal.h>
-            #if MPD_VERSION_HEX < 0x02050000
-            #  error "mpdecimal 2.5.0 or higher required"
-            #endif
-
-int
-main (void)
-{
-
-  ;
-  return 0;
-}
-_ACEOF
-if ac_fn_c_try_compile "$LINENO"
-then :
-  have_mpdec=yes
-else case e in #(
-  e) have_mpdec=no ;;
-esac
-fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
-
-else case e in #(
-  e) have_mpdec=no ;;
-esac
-fi
-
-
-else case e in #(
-  e) have_mpdec=no ;;
-esac
-fi
-
-
-    if test "x$have_mpdec" = xyes
-then :
-
-     LIBMPDEC_CFLAGS=${LIBMPDEC_CFLAGS-""}
-     LIBMPDEC_LIBS=${LIBMPDEC_LIBS-"-lmpdec -lm"}
-
-fi
-
-CFLAGS=$save_CFLAGS
-CPPFLAGS=$save_CPPFLAGS
-LDFLAGS=$save_LDFLAGS
-LIBS=$save_LIBS
-
-
+  LIBMPDEC_CFLAGS=${LIBMPDEC_CFLAGS-""}
+  LIBMPDEC_LIBS=${LIBMPDEC_LIBS:--lmpdec -lm}
 
 elif test $pkg_failed = untried; then
         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
 printf "%s\n" "no" >&6; }
 
-  save_CFLAGS=$CFLAGS
-save_CPPFLAGS=$CPPFLAGS
-save_LDFLAGS=$LDFLAGS
-save_LIBS=$LIBS
-
-
-    CPPFLAGS="$CPPFLAGS $LIBMPDEC_CFLAGS"
-    LIBS="$LIBS $LIBMPDEC_LIBS"
-    ac_fn_c_check_header_compile "$LINENO" "mpdecimal.h" "ac_cv_header_mpdecimal_h" "$ac_includes_default"
-if test "x$ac_cv_header_mpdecimal_h" = xyes
-then :
-
-      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for mpd_version in -lmpdec" >&5
-printf %s "checking for mpd_version in -lmpdec... " >&6; }
-if test ${ac_cv_lib_mpdec_mpd_version+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) ac_check_lib_save_LIBS=$LIBS
-LIBS="-lmpdec  $LIBS"
-cat confdefs.h - <<_ACEOF >conftest.$ac_ext
-/* end confdefs.h.  */
-
-/* Override any GCC internal prototype to avoid an error.
-   Use char because int might match the return type of a GCC
-   builtin and then its argument prototype would still apply.
-   The 'extern "C"' is for builds by C++ compilers;
-   although this is not generally supported in C code supporting it here
-   has little cost and some practical benefit (sr 110532).  */
-#ifdef __cplusplus
-extern "C"
-#endif
-char mpd_version (void);
-int
-main (void)
-{
-return mpd_version ();
-  ;
-  return 0;
-}
-_ACEOF
-if ac_fn_c_try_link "$LINENO"
-then :
-  ac_cv_lib_mpdec_mpd_version=yes
-else case e in #(
-  e) ac_cv_lib_mpdec_mpd_version=no ;;
-esac
-fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam \
-    conftest$ac_exeext conftest.$ac_ext
-LIBS=$ac_check_lib_save_LIBS ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_lib_mpdec_mpd_version" >&5
-printf "%s\n" "$ac_cv_lib_mpdec_mpd_version" >&6; }
-if test "x$ac_cv_lib_mpdec_mpd_version" = xyes
-then :
-
-        cat confdefs.h - <<_ACEOF >conftest.$ac_ext
-/* end confdefs.h.  */
-
-
-            #include <mpdecimal.h>
-            #if MPD_VERSION_HEX < 0x02050000
-            #  error "mpdecimal 2.5.0 or higher required"
-            #endif
-
-int
-main (void)
-{
-
-  ;
-  return 0;
-}
-_ACEOF
-if ac_fn_c_try_compile "$LINENO"
-then :
-  have_mpdec=yes
-else case e in #(
-  e) have_mpdec=no ;;
-esac
-fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
-
-else case e in #(
-  e) have_mpdec=no ;;
-esac
-fi
-
-
-else case e in #(
-  e) have_mpdec=no ;;
-esac
-fi
-
-
-    if test "x$have_mpdec" = xyes
-then :
-
-     LIBMPDEC_CFLAGS=${LIBMPDEC_CFLAGS-""}
-     LIBMPDEC_LIBS=${LIBMPDEC_LIBS-"-lmpdec -lm"}
-
-fi
-
-CFLAGS=$save_CFLAGS
-CPPFLAGS=$save_CPPFLAGS
-LDFLAGS=$save_LDFLAGS
-LIBS=$save_LIBS
-
-
+  LIBMPDEC_CFLAGS=${LIBMPDEC_CFLAGS-""}
+  LIBMPDEC_LIBS=${LIBMPDEC_LIBS:--lmpdec -lm}
 
 else
         LIBMPDEC_CFLAGS=$pkg_cv_LIBMPDEC_CFLAGS
         LIBMPDEC_LIBS=$pkg_cv_LIBMPDEC_LIBS
         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
 printf "%s\n" "yes" >&6; }
-        have_mpdec=yes
+        :
 fi
+# Verify libmpdec headers and library together, without running target code.
+
+save_CFLAGS=$CFLAGS
+save_CPPFLAGS=$CPPFLAGS
+save_LDFLAGS=$LDFLAGS
+save_LIBS=$LIBS
+
+  CFLAGS="$LIBMPDEC_CFLAGS $CFLAGS"
+  LIBS="$LIBMPDEC_LIBS $LIBS"
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether the selected libmpdec can be linked" >&5
+printf %s "checking whether the selected libmpdec can be linked... " >&6; }
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+    #include <mpdecimal.h>
+    #if !defined(MPD_VERSION_HEX) || MPD_VERSION_HEX < 0x02050000
+    #  error "mpdecimal 2.5.0 or higher required"
+    #endif
+
+int
+main (void)
+{
+
+    mpd_t *decimal = mpd_qnew();
+    if (decimal != NULL) {
+        mpd_del(decimal);
+    }
+    return mpd_version() == NULL;
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
+then :
+  have_mpdec=yes
+else case e in #(
+  e) have_mpdec=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $have_mpdec" >&5
+printf "%s\n" "$have_mpdec" >&6; }
+
+CFLAGS=$save_CFLAGS
+CPPFLAGS=$save_CPPFLAGS
+LDFLAGS=$save_LDFLAGS
+LIBS=$save_LIBS
+
+# End selected libmpdec probe.
 
 # Check whether _decimal should use a coroutine-local or thread-local context
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for --with-decimal-contextvar" >&5
@@ -37593,8 +37430,8 @@ printf "%s\n" "$py_cv_module__decimal" >&6; }
 
 if test "$have_mpdec" = "no"
 then :
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: no system libmpdec found; falling back to pure-Python version for the decimal module" >&5
-printf "%s\n" "$as_me: WARNING: no system libmpdec found; falling back to pure-Python version for the decimal module" >&2;}
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: no usable libmpdec found (see config.log); falling back to pure-Python version for the decimal module" >&5
+printf "%s\n" "$as_me: WARNING: no usable libmpdec found (see config.log); falling back to pure-Python version for the decimal module" >&2;}
 fi
 
 
