@@ -364,17 +364,37 @@ int _mi_prim_commit(void* start, size_t size, bool* is_zero) {
     err = errno;
     unix_mprotect_hint(err);
   }
+  #if defined(__APPLE__) && defined(MADV_FREE_REUSABLE) && defined(MADV_FREE_REUSE)
+  else {
+    // Undo reusable-page accounting before an allocator range is used again.
+    // This is advisory: freshly committed mappings need not have been purged.
+    (void)unix_madvise(start, size, MADV_FREE_REUSE);
+  }
+  #endif
   return err;
 }
 
 int _mi_prim_decommit(void* start, size_t size, bool* needs_recommit) {
   int err = 0;
-  // decommit: use MADV_DONTNEED as it decreases rss immediately (unlike MADV_FREE)
-  err = unix_madvise(start, size, MADV_DONTNEED);
-  #if !MI_DEBUG && !MI_SECURE
-    *needs_recommit = false;
-  #else
+  #if defined(__APPLE__) && defined(MADV_FREE_REUSABLE) && defined(MADV_FREE_REUSE)
+    // Darwin accounts reusable pages separately. See mimalloc issue #1097.
+    err = unix_madvise(start, size, MADV_FREE_REUSABLE);
+    if (err != 0) {
+      err = unix_madvise(start, size, MADV_DONTNEED);
+    }
+    // This vendored version has no separate reuse primitive. Clear its
+    // commit bitmap so the existing commit path issues MADV_FREE_REUSE.
     *needs_recommit = true;
+  #else
+    // decommit: use MADV_DONTNEED as it decreases rss immediately (unlike MADV_FREE)
+    err = unix_madvise(start, size, MADV_DONTNEED);
+    #if !MI_DEBUG && !MI_SECURE
+      *needs_recommit = false;
+    #else
+      *needs_recommit = true;
+    #endif
+  #endif
+  #if MI_DEBUG || MI_SECURE
     mprotect(start, size, PROT_NONE);
   #endif
   /*

@@ -40,6 +40,8 @@ jobs:
       run: |
         brew bundle --file=Misc/Brewfile
         brew install make
+    - name: Check Darwin allocator syscall policy
+      run: python3 Tools/build/test_darwin_mimalloc.py
     - name: Configure CPython
       run: |
         MACOSX_DEPLOYMENT_TARGET=10.15 \
