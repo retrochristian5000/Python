@@ -1596,20 +1596,14 @@ checksharedmods: sharedmods $(PYTHON_FOR_BUILD_DEPS) $(BUILDPYTHON)
 	fi
 
 .PHONY: rundsymutil
-rundsymutil: sharedmods $(PYTHON_FOR_BUILD_DEPS) $(BUILDPYTHON)
-	@if [ ! -z $(DSYMUTIL) ] ; then \
-		echo $(DSYMUTIL_PATH) $(BUILDPYTHON); \
-		$(DSYMUTIL_PATH) $(BUILDPYTHON); \
-		if test -f $(LDLIBRARY); then \
-			echo $(DSYMUTIL_PATH) $(LDLIBRARY); \
-			$(DSYMUTIL_PATH) $(LDLIBRARY); \
-		fi; \
-		for mod in X $(SHAREDMODS); do \
-			if test $$mod != X; then \
-				echo $(DSYMUTIL_PATH) $$mod; \
-				$(DSYMUTIL_PATH) $$mod; \
-			fi; \
-		done \
+rundsymutil: sharedmods $(PYTHON_FOR_BUILD_DEPS) $(BUILDPYTHON) $(if $(DSYMUTIL),checksharedmods)
+	@if test -n "$(DSYMUTIL)"; then \
+		set -- "$(BUILDPYTHON)"; \
+		case "$(LDLIBRARY)" in \
+			*.a|'') ;; \
+			*) if test -f "$(LDLIBRARY)"; then set -- "$$@" "$(LDLIBRARY)"; fi ;; \
+		esac; \
+		$(SHELL) "$(srcdir)/Tools/build/link_dsym.sh" "$(DSYMUTIL_PATH)" "$$@" $(SHAREDMODS); \
 	fi
 
 Modules/Setup.local:
@@ -2491,11 +2485,11 @@ sharedinstall: all
 			else    true; \
 			fi; \
 		done
-		@for i in X $(SHAREDMODS); do \
-		  if test $$i != X; then \
+		@set -e; for i in X $(SHAREDMODS); do \
+		  if test $i != X; then \
 		    echo $(INSTALL_SHARED) $$i $(DESTSHARED)/`basename $$i`; \
 		    $(INSTALL_SHARED) $$i $(DESTDIR)$(DESTSHARED)/`basename $$i`; \
-			if test -d "$$i.dSYM"; then \
+			if test -n "$(DSYMUTIL)" && test -d "$i.dSYM"; then \
 				echo $(DSYMUTIL_PATH) $(DESTDIR)$(DESTSHARED)/`basename $$i`; \
 				$(DSYMUTIL_PATH) $(DESTDIR)$(DESTSHARED)/`basename $$i`; \
 			fi; \
@@ -2505,7 +2499,7 @@ sharedinstall: all
 # Install the interpreter with $(VERSION) affixed
 # This goes into $(exec_prefix)
 .PHONY: altbininstall
-altbininstall: $(BUILDPYTHON) @FRAMEWORKPYTHONW@
+altbininstall: $(BUILDPYTHON) @FRAMEWORKPYTHONW@ | $(if $(DSYMUTIL),rundsymutil)
 	@for i in $(BINDIR) $(LIBDIR); \
 	do \
 		if test ! -d $(DESTDIR)$$i; then \
@@ -2554,17 +2548,17 @@ altbininstall: $(BUILDPYTHON) @FRAMEWORKPYTHONW@
 			$(DESTDIR)$(BINDIR)/python$(VERSION)$(EXE); \
 	fi
 	# Install macOS debug information (if available)
-	if test -d "$(BUILDPYTHON).dSYM"; then \
+	if test -n "$(DSYMUTIL)" && test -d "$(BUILDPYTHON).dSYM"; then \
 		echo $(DSYMUTIL_PATH) $(DESTDIR)$(BINDIR)/python$(LDVERSION)$(EXE); \
 		$(DSYMUTIL_PATH) $(DESTDIR)$(BINDIR)/python$(LDVERSION)$(EXE); \
 	fi
 	if test "$(PYTHONFRAMEWORKDIR)" = "no-framework" ; then \
-		if test -d "$(LDLIBRARY).dSYM"; then \
+		if test -n "$(DSYMUTIL)" && test -d "$(LDLIBRARY).dSYM"; then \
 			echo $(DSYMUTIL_PATH) $(DESTDIR)$(LIBDIR)/$(INSTSONAME); \
 			$(DSYMUTIL_PATH) $(DESTDIR)$(LIBDIR)/$(INSTSONAME); \
 		fi \
 	else \
-		if test -d "$(LDLIBRARY).dSYM"; then \
+		if test -n "$(DSYMUTIL)" && test -d "$(LDLIBRARY).dSYM"; then \
 			echo $(DSYMUTIL_PATH) $(DESTDIR)$(PYTHONFRAMEWORKPREFIX)/$(INSTSONAME); \
       $(DSYMUTIL_PATH) $(DESTDIR)$(PYTHONFRAMEWORKPREFIX)/$(INSTSONAME); \
 		fi \
