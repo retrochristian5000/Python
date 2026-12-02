@@ -631,6 +631,16 @@ class ExplicitConstructionTest:
         self.assertRaises(ValueError, Decimal, (1, (4, 10, 4, 9, 1), 2) )
         self.assertRaises(ValueError, Decimal, (1, (4, 3, 4, 'a', 1), 2) )
 
+    def test_tuple_special_sign_and_payload(self):
+        Decimal = self.decimal.Decimal
+        for sign, prefix in ((0, ''), (1, '-')):
+            for code, name in (('F', 'Infinity'), ('n', 'NaN'), ('N', 'sNaN')):
+                for digits in ((), (1, 2, 3)):
+                    with self.subTest(sign=sign, code=code, digits=digits):
+                        payload = '123' if digits and code != 'F' else ''
+                        self.assertEqual(str(Decimal((sign, digits, code))),
+                                         prefix + name + payload)
+
     def test_explicit_from_list(self):
         Decimal = self.decimal.Decimal
 
@@ -2689,6 +2699,15 @@ class PythonAPItests:
         self.assertRaises(ValueError, int, Decimal('snan'))
         self.assertRaises(OverflowError, int, Decimal('inf'))
         self.assertRaises(OverflowError, int, Decimal('-inf'))
+
+    def test_large_int_export_boundaries(self):
+        Decimal = self.decimal.Decimal
+        for bits in (63, 64, 65, 127, 128, 129, 255, 256, 257, 4096):
+            for sign in (-1, 1):
+                for delta in (-1, 0, 1):
+                    value = sign * ((1 << bits) + delta)
+                    with self.subTest(bits=bits, sign=sign, delta=delta):
+                        self.assertEqual(int(Decimal(value)), value)
 
     @cpython_only
     def test_small_ints(self):

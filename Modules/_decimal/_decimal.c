@@ -2328,7 +2328,11 @@ numeric_as_ascii(PyObject *u, int strip_ws, int ignore_underscores)
     data = PyUnicode_DATA(u);
     len =  PyUnicode_GET_LENGTH(u);
 
-    cp = res = PyMem_Malloc(len+1);
+    if (len == PY_SSIZE_T_MAX) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+    cp = res = PyMem_Malloc(len + 1);
     if (res == NULL) {
         PyErr_NoMemory();
         return NULL;
@@ -2868,14 +2872,14 @@ dectuple_as_str(PyObject *dectuple)
     if (PyUnicode_Check(tmp)) {
         /* special */
         if (PyUnicode_CompareWithASCIIString(tmp, "F") == 0) {
-            strcat(sign_special, "Inf");
+            memcpy(sign_special + 1, "Inf", sizeof("Inf"));
             is_infinite = 1;
         }
         else if (PyUnicode_CompareWithASCIIString(tmp, "n") == 0) {
-            strcat(sign_special, "NaN");
+            memcpy(sign_special + 1, "NaN", sizeof("NaN"));
         }
         else if (PyUnicode_CompareWithASCIIString(tmp, "N") == 0) {
-            strcat(sign_special, "sNaN");
+            memcpy(sign_special + 1, "sNaN", sizeof("sNaN"));
         }
         else {
             PyErr_SetString(PyExc_ValueError,
@@ -2906,7 +2910,11 @@ dectuple_as_str(PyObject *dectuple)
 
     tsize = PyTuple_Size(digits);
     /* [sign][coeffdigits+1][E][-][expdigits+1]['\0'] */
-    mem = 1 + tsize + 3 + MPD_EXPDIGITS + 2;
+    if (tsize > PY_SSIZE_T_MAX - (MPD_EXPDIGITS + 6)) {
+        PyErr_NoMemory();
+        goto error;
+    }
+    mem = tsize + MPD_EXPDIGITS + 6;
     cp = decstring = PyMem_Malloc(mem);
     if (decstring == NULL) {
         PyErr_NoMemory();
@@ -3677,7 +3685,12 @@ dec_repr(PyObject *dec)
 static char *
 dec_strdup(const char *src, Py_ssize_t size)
 {
-    char *dest = PyMem_Malloc(size+1);
+    assert(size >= 0);
+    if (size == PY_SSIZE_T_MAX) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+    char *dest = PyMem_Malloc(size + 1);
     if (dest == NULL) {
         PyErr_NoMemory();
         return NULL;
@@ -3996,13 +4009,18 @@ dec_as_long(PyObject *dec, PyObject *context, int round)
 
     status = 0;
     if (layout->digit_size == 4) {
-        n = mpd_qexport_u32((uint32_t **)&tmp_digits, 0, base, x, &status);
+        uint32_t *data = NULL;
+        n = mpd_qexport_u32(&data, 0, base, x, &status);
+        tmp_digits = data;
     }
     else {
-        n = mpd_qexport_u16((uint16_t **)&tmp_digits, 0, base, x, &status);
+        uint16_t *data = NULL;
+        n = mpd_qexport_u16(&data, 0, base, x, &status);
+        tmp_digits = data;
     }
 
-    if (n == SIZE_MAX) {
+    if (n == SIZE_MAX ||
+        n > (size_t)PY_SSIZE_T_MAX / layout->digit_size) {
         PyErr_NoMemory();
         mpd_del(x);
         mpd_free(tmp_digits);
@@ -4010,7 +4028,8 @@ dec_as_long(PyObject *dec, PyObject *context, int round)
     }
 
     void *digits;
-    PyLongWriter *writer = PyLongWriter_Create(mpd_isnegative(x), n, &digits);
+    PyLongWriter *writer = PyLongWriter_Create(mpd_isnegative(x),
+                                               (Py_ssize_t)n, &digits);
 
     mpd_del(x);
     if (writer == NULL) {
