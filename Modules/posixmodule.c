@@ -7669,13 +7669,13 @@ parse_posix_spawn_flags(PyObject *module, const char *func_name, PyObject *setpg
         all_flags |= POSIX_SPAWN_SETSID_NP;
 #else
         argument_unavailable_error(func_name, "setsid");
-        return -1;
+        goto fail;
 #endif
 
 #ifdef HAVE_POSIX_SPAWN_SETSID_RUNTIME
         } else {
             argument_unavailable_error(func_name, "setsid");
-            return -1;
+            goto fail;
         }
 #endif /* HAVE_POSIX_SPAWN_SETSID_RUNTIME */
 
@@ -7912,7 +7912,7 @@ py_posix_spawn(int use_posix_spawnp, PyObject *module, path_t *path, PyObject *a
     posix_spawn_file_actions_t *file_actionsp = NULL;
     posix_spawnattr_t attr;
     posix_spawnattr_t *attrp = NULL;
-    Py_ssize_t argc, envc;
+    Py_ssize_t argc, envc = 0;
     PyObject *result = NULL;
     PyObject *temp_buffer = NULL;
     pid_t pid;
@@ -7956,17 +7956,7 @@ py_posix_spawn(int use_posix_spawnp, PyObject *module, path_t *path, PyObject *a
         goto exit;
     }
 
-#ifdef USE_DARWIN_NS_GET_ENVIRON
-    // There is no environ global in this situation.
-    char **environ = NULL;
-#endif
-
-    if (env == Py_None) {
-#ifdef USE_DARWIN_NS_GET_ENVIRON
-        environ = *_NSGetEnviron();
-#endif
-        envlist = environ;
-    } else {
+    if (env != Py_None) {
         envlist = parse_envlist(env, &envc);
         if (envlist == NULL) {
             goto exit;
@@ -8002,6 +7992,16 @@ py_posix_spawn(int use_posix_spawnp, PyObject *module, path_t *path, PyObject *a
         goto exit;
     }
 
+    // File-action converters and audit hooks may replace the environment.
+    // Borrow it only after all Python callbacks have completed.
+    if (env == Py_None) {
+#ifdef USE_DARWIN_NS_GET_ENVIRON
+        envlist = *_NSGetEnviron();
+#else
+        envlist = environ;
+#endif
+    }
+
     _Py_BEGIN_SUPPRESS_IPH
 #ifdef HAVE_POSIX_SPAWNP
     if (use_posix_spawnp) {
@@ -8033,7 +8033,8 @@ exit:
     if (attrp) {
         (void)posix_spawnattr_destroy(attrp);
     }
-    if (envlist && envlist != environ) {
+    // Only parse_envlist() returns storage owned by this function.
+    if (envlist && env != Py_None) {
         free_string_array(envlist, envc);
     }
     if (argvlist) {
