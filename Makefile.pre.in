@@ -2486,10 +2486,10 @@ sharedinstall: all
 			fi; \
 		done
 		@set -e; for i in X $(SHAREDMODS); do \
-		  if test $i != X; then \
+		  if test $$i != X; then \
 		    echo $(INSTALL_SHARED) $$i $(DESTSHARED)/`basename $$i`; \
 		    $(INSTALL_SHARED) $$i $(DESTDIR)$(DESTSHARED)/`basename $$i`; \
-			if test -n "$(DSYMUTIL)" && test -d "$i.dSYM"; then \
+			if test -n "$(DSYMUTIL)" && test -d "$$i.dSYM"; then \
 				echo $(DSYMUTIL_PATH) $(DESTDIR)$(DESTSHARED)/`basename $$i`; \
 				$(DSYMUTIL_PATH) $(DESTDIR)$(DESTSHARED)/`basename $$i`; \
 			fi; \
@@ -2553,12 +2553,12 @@ altbininstall: $(BUILDPYTHON) @FRAMEWORKPYTHONW@ | $(if $(DSYMUTIL),rundsymutil)
 		$(DSYMUTIL_PATH) $(DESTDIR)$(BINDIR)/python$(LDVERSION)$(EXE); \
 	fi
 	if test "$(PYTHONFRAMEWORKDIR)" = "no-framework" ; then \
-		if test -n "$(DSYMUTIL)" && test -d "$(LDLIBRARY).dSYM"; then \
+		if test -n "$(DSYMUTIL)" && test "$(suffix $(LDLIBRARY))" != .a && test -d "$(LDLIBRARY).dSYM"; then \
 			echo $(DSYMUTIL_PATH) $(DESTDIR)$(LIBDIR)/$(INSTSONAME); \
 			$(DSYMUTIL_PATH) $(DESTDIR)$(LIBDIR)/$(INSTSONAME); \
 		fi \
 	else \
-		if test -n "$(DSYMUTIL)" && test -d "$(LDLIBRARY).dSYM"; then \
+		if test -n "$(DSYMUTIL)" && test "$(suffix $(LDLIBRARY))" != .a && test -d "$(LDLIBRARY).dSYM"; then \
 			echo $(DSYMUTIL_PATH) $(DESTDIR)$(PYTHONFRAMEWORKPREFIX)/$(INSTSONAME); \
       $(DSYMUTIL_PATH) $(DESTDIR)$(PYTHONFRAMEWORKPREFIX)/$(INSTSONAME); \
 		fi \

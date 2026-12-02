@@ -3,6 +3,7 @@
 set -eu
 tool=$1
 shift
+[ -x "$tool" ] || { printf 'error: dsymutil is not executable: %s\n' "$tool" >&2; exit 1; }
 for image do
     bundle=$image.dSYM
     stamp=$bundle/.whp-link-stamp
