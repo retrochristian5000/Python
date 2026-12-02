@@ -2964,6 +2964,23 @@ AS_VAR_IF([ac_cv_gcc_compat], [yes], [
     esac
 ])
 
+# Check the compiler ABI, not the hardware architecture.
+py_arm64e=no
+case "$host_os" in
+  darwin*)
+    AC_MSG_CHECKING([whether the compiler targets arm64e])
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#ifndef __arm64e__
+# error not arm64e
+#endif
+    ]], [[]])], [py_arm64e=yes], [py_arm64e=no])
+    AC_MSG_RESULT([$py_arm64e])
+    ;;
+esac
+if test "$host_cpu" = arm64e && test "$py_arm64e" != yes; then
+  AC_MSG_ERROR([arm64e host requires an arm64e compiler target])
+fi
+
 # Check for --enable-experimental-jit:
 AC_MSG_CHECKING([for --enable-experimental-jit])
 AC_ARG_ENABLE([experimental-jit],
@@ -2980,6 +2997,9 @@ case $enable_experimental_jit in
   *) AC_MSG_ERROR(
       [invalid argument: --enable-experimental-jit=$enable_experimental_jit; expected no|yes|yes-off|interpreter]) ;;
 esac
+if test "$py_arm64e" = yes && test -n "$jit_flags"; then
+  AC_MSG_ERROR([native-code JIT is not yet validated for arm64e; use --enable-experimental-jit=interpreter or no])
+fi
 AS_VAR_IF([tier2_flags],
           [],
           [],
@@ -3980,6 +4000,11 @@ AS_CASE([$PLATFORM_TRIPLET],
             )],
   [perf_trampoline=no]
 )
+# The existing trampoline does not implement the arm64e pointer ABI.
+if test "$py_arm64e" = yes; then
+  perf_trampoline=no
+  PERF_TRAMPOLINE_OBJ=""
+fi
 AC_MSG_RESULT([$perf_trampoline])
 
 AS_VAR_IF([perf_trampoline], [yes], [

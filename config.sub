@@ -5,6 +5,7 @@
 # shellcheck disable=SC2006,SC2268 # see below for rationale
 
 # Patched 2024-02-03 to include support for arm64_32 and iOS/tvOS/watchOS simulators
+# WHP: preserve explicit arm64e macOS targets separately from arm64.
 timestamp='2024-01-01'
 
 # This file is free software; you can redistribute it and/or modify it
@@ -1187,7 +1188,7 @@ case $cpu-$vendor in
 		case $cpu in
 			1750a | 580 \
 			| a29k \
-			| aarch64 | aarch64_be | aarch64c | arm64ec \
+			| aarch64 | aarch64_be | aarch64c | arm64e | arm64ec \
 			| abacus \
 			| alpha | alphaev[4-8] | alphaev56 | alphaev6[78] \
 			| alpha64 | alpha64ev[4-8] | alpha64ev56 | alpha64ev6[78] \
@@ -1812,6 +1813,15 @@ case $obj in
 		;;
 	*)
 		echo "Invalid configuration '$1': Machine code format '$obj' not recognized" 1>&2
+		exit 1
+		;;
+esac
+
+# ARM64e is a distinct ABI; this fork supports the explicit Darwin spelling.
+case $cpu-$vendor-$kernel-$os in
+	arm64e-apple--darwin*) ;;
+	arm64e-*)
+		echo "Invalid configuration '$1': arm64e requires Apple Darwin." >&2
 		exit 1
 		;;
 esac

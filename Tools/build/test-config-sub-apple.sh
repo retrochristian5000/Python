@@ -30,5 +30,8 @@ check x86_64-pc-linux-gnu x86_64-pc-linux-gnu
 check x86_64-w64-mingw32 x86_64-w64-mingw32
 reject arm64-apple-simulator
 reject arm64-apple-darwin25-simulator
-reject arm64e-apple-darwin25
+check arm64e-apple-darwin25 arm64e-apple-darwin25
+check arm64ec-pc-windows-msvc arm64ec-pc-windows-msvc
+reject arm64e-unknown-linux-gnu
+reject arm64e-pc-windows-msvc
 printf '%s\n' 'config.sub Apple simulator aliases: passed'

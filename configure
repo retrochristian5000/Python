@@ -11543,6 +11543,44 @@ else case e in #(
 esac
 fi
 
+# Check the compiler ABI, not the hardware architecture.
+py_arm64e=no
+case "$host_os" in
+  darwin*)
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether the compiler targets arm64e" >&5
+printf %s "checking whether the compiler targets arm64e... " >&6; }
+
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#ifndef __arm64e__
+# error not arm64e
+#endif
+
+int
+main (void)
+{
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  py_arm64e=yes
+else case e in #(
+  e) py_arm64e=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $py_arm64e" >&5
+printf "%s\n" "$py_arm64e" >&6; }
+    ;;
+esac
+if test "$host_cpu" = arm64e && test "$py_arm64e" != yes; then
+  as_fn_error $? "arm64e host requires an arm64e compiler target" "$LINENO" 5
+fi
+
 # Check for --enable-experimental-jit:
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for --enable-experimental-jit" >&5
 printf %s "checking for --enable-experimental-jit... " >&6; }
@@ -11563,6 +11601,9 @@ case $enable_experimental_jit in
   interpreter-off) jit_flags="";          tier2_flags="-D_Py_TIER2=6" ;;  # Secret option
   *) as_fn_error $? "invalid argument: --enable-experimental-jit=$enable_experimental_jit; expected no|yes|yes-off|interpreter" "$LINENO" 5 ;;
 esac
+if test "$py_arm64e" = yes && test -n "$jit_flags"; then
+  as_fn_error $? "native-code JIT is not yet validated for arm64e; use --enable-experimental-jit=interpreter or no" "$LINENO" 5
+fi
 if ${tier2_flags:+false} :
 then :
 
@@ -14709,6 +14750,11 @@ esac ;; #(
     perf_trampoline=no
  ;;
 esac
+# The existing trampoline does not implement the arm64e pointer ABI.
+if test "$py_arm64e" = yes; then
+  perf_trampoline=no
+  PERF_TRAMPOLINE_OBJ=""
+fi
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $perf_trampoline" >&5
 printf "%s\n" "$perf_trampoline" >&6; }
 
