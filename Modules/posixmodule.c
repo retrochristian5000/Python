@@ -11884,16 +11884,6 @@ os_dup2_impl(PyObject *module, int fd, int fd2, int inheritable)
 {
     int res = 0;
 
-    /* dup3() is available on Linux 2.6.27+ and glibc 2.9 and macOS 27.0;
-     * it needs runtime detection for the case of running on older kernels.
-     * Values: -1: unknown; 0: doesn't work; 1: works
-     * For thread safety, use a process-global with one read & one store,
-     * both relaxed. (It's fine if two threads race and do the detection
-     * simultaneously; they should get the same result.)
-     */
-    static int dup3_works_atomic = -1;
-    (void) dup3_works_atomic;  // unused on some platforms
-
     /* dup2() can fail with EINTR if the target FD is already open, because it
      * then has to be closed. See os_close_impl() for why we don't handle EINTR
      * upon close(), and therefore below.
@@ -11931,47 +11921,36 @@ os_dup2_impl(PyObject *module, int fd, int fd2, int inheritable)
 #else
 
 #ifdef HAVE_DUP3
-    int dup3_works = FT_ATOMIC_LOAD_INT_RELAXED(dup3_works_atomic);
-    if (!inheritable && dup3_works != 0) {
+    // A syscall can be unavailable even if a previous call worked (for
+    // example, under a thread-specific syscall filter). Do not cache that
+    // result process-wide. Only ENOSYS allows the non-atomic fallback.
+    if (!inheritable) {
         if (HAVE_DUP3_RUNTIME) {
             Py_BEGIN_ALLOW_THREADS
             res = dup3(fd, fd2, O_CLOEXEC);
             Py_END_ALLOW_THREADS
-            if (res < 0) {
-                if (dup3_works == -1) {
-                    dup3_works = (errno != ENOSYS);
-                    FT_ATOMIC_STORE_INT_RELAXED(dup3_works_atomic, dup3_works);
-                }
-                if (dup3_works) {
-                    posix_error();
-                    return -1;
-                }
+            if (res >= 0) {
+                return res;
+            }
+            if (errno != ENOSYS) {
+                posix_error();
+                return -1;
             }
         }
-        else {
-            dup3_works = 0;
-            FT_ATOMIC_STORE_INT_RELAXED(dup3_works_atomic, dup3_works);
-        }
-    }
-
-    if (inheritable || dup3_works == 0)
-    {
-#endif
-        Py_BEGIN_ALLOW_THREADS
-        res = dup2(fd, fd2);
-        Py_END_ALLOW_THREADS
-        if (res < 0) {
-            posix_error();
-            return -1;
-        }
-
-        if (!inheritable && _Py_set_inheritable(fd2, 0, NULL) < 0) {
-            close(fd2);
-            return -1;
-        }
-#ifdef HAVE_DUP3
     }
 #endif
+    Py_BEGIN_ALLOW_THREADS
+    res = dup2(fd, fd2);
+    Py_END_ALLOW_THREADS
+    if (res < 0) {
+        posix_error();
+        return -1;
+    }
+
+    if (!inheritable && _Py_set_inheritable(fd2, 0, NULL) < 0) {
+        close(fd2);
+        return -1;
+    }
 
 #endif
 
