@@ -4430,9 +4430,9 @@ AS_VAR_IF([with_system_expat], [yes], [
 AC_SUBST([LIBEXPAT_CFLAGS])
 AC_SUBST([LIBEXPAT_INTERNAL])
 
-dnl detect libffi
+dnl detect libffi; explicit provider flags take precedence over Apple's SDK.
 have_libffi=missing
-AS_VAR_IF([ac_sys_system], [Darwin], [
+AS_IF([test "x$ac_sys_system" = xDarwin && test -z "$LIBFFI_CFLAGS" && test -z "$LIBFFI_LIBS"], [
   WITH_SAVE_ENV([
     CFLAGS="-I${SDKROOT}/usr/include/ffi $CFLAGS"
     AC_CHECK_HEADER([ffi.h], [

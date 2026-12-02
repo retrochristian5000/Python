@@ -16257,7 +16257,7 @@ fi
 
 
 have_libffi=missing
-if test "x$ac_sys_system" = xDarwin
+if test "x$ac_sys_system" = xDarwin && test -z "$LIBFFI_CFLAGS" && test -z "$LIBFFI_LIBS"
 then :
 
   save_CFLAGS=$CFLAGS
