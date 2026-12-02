@@ -7312,43 +7312,42 @@ fsconvert_strdup(PyObject *o, EXECV_CHAR **out)
 static EXECV_CHAR**
 parse_envlist(PyObject* env, Py_ssize_t *envc_ptr)
 {
-    Py_ssize_t i, pos, envc;
-    PyObject *keys = NULL, *vals = NULL;
-    PyObject *key = NULL, *val = NULL, *key2 = NULL, *val2 = NULL;
+    Py_ssize_t i, pos, envc = 0;
+    PyObject *key2 = NULL, *val2 = NULL;
     EXECV_CHAR **envlist;
 
-    i = PyMapping_Size(env);
-    if (i < 0)
+    // Keep key-value pairs together and stable during argument conversion.
+    PyObject *items = PyMapping_Items(env);
+    if (items == NULL) {
         return NULL;
-    envlist = PyMem_NEW(EXECV_CHAR *, i + 1);
-    if (envlist == NULL) {
+    }
+    PyObject *snapshot = PySequence_Tuple(items);
+    Py_DECREF(items);
+    if (snapshot == NULL) {
+        return NULL;
+    }
+    i = PyTuple_GET_SIZE(snapshot);
+    if (i == PY_SSIZE_T_MAX) {
+        Py_DECREF(snapshot);
         PyErr_NoMemory();
         return NULL;
     }
-    envc = 0;
-    keys = PyMapping_Keys(env);
-    if (!keys)
-        goto error;
-    vals = PyMapping_Values(env);
-    if (!vals)
-        goto error;
-    if (!PyList_Check(keys) || !PyList_Check(vals)) {
-        PyErr_Format(PyExc_TypeError,
-                     "env.keys() or env.values() is not a list");
-        goto error;
+    envlist = PyMem_New(EXECV_CHAR *, i + 1);
+    if (envlist == NULL) {
+        Py_DECREF(snapshot);
+        PyErr_NoMemory();
+        return NULL;
     }
 
     for (pos = 0; pos < i; pos++) {
-        // The 'key' and 'val' must be strong references because of
-        // possible side-effects by PyUnicode_FS{Converter,Decoder}().
-        key = PyList_GetItemRef(keys, pos);
-        if (key == NULL) {
+        PyObject *pair = PyTuple_GET_ITEM(snapshot, pos);
+        if (!PyTuple_Check(pair) || PyTuple_GET_SIZE(pair) != 2) {
+            PyErr_SetString(PyExc_TypeError,
+                            "env.items() must return key-value tuples");
             goto error;
         }
-        val = PyList_GetItemRef(vals, pos);
-        if (val == NULL) {
-            goto error;
-        }
+        PyObject *key = PyTuple_GET_ITEM(pair, 0);
+        PyObject *val = PyTuple_GET_ITEM(pair, 1);
 
 #if defined(HAVE_WEXECV) || defined(HAVE_WSPAWNV)
         if (!PyUnicode_FSDecoder(key, &key2)) {
@@ -7386,31 +7385,26 @@ parse_envlist(PyObject* env, Py_ssize_t *envc_ptr)
             goto error;
         }
 
-        if (!fsconvert_strdup(keyval, &envlist[envc++])) {
+        if (!fsconvert_strdup(keyval, &envlist[envc])) {
             Py_DECREF(keyval);
             goto error;
         }
+        envc++;
 
-        Py_CLEAR(key);
-        Py_CLEAR(val);
         Py_CLEAR(key2);
         Py_CLEAR(val2);
         Py_DECREF(keyval);
     }
-    Py_DECREF(vals);
-    Py_DECREF(keys);
+    Py_DECREF(snapshot);
 
     envlist[envc] = 0;
     *envc_ptr = envc;
     return envlist;
 
 error:
-    Py_XDECREF(key);
-    Py_XDECREF(val);
     Py_XDECREF(key2);
     Py_XDECREF(val2);
-    Py_XDECREF(keys);
-    Py_XDECREF(vals);
+    Py_DECREF(snapshot);
     free_string_array(envlist, envc);
     return NULL;
 }
