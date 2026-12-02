@@ -37602,7 +37602,7 @@ printf %s "checking for stdlib extension module _zstd... " >&6; }
         if test "$py_cv_module__zstd" != "n/a"
 then :
 
-    if true
+    if test "$with_zstd" != no
 then :
   if test "$have_libzstd" = yes
 then :
