@@ -1133,6 +1133,7 @@ with_tzpath
 with_libs
 with_system_expat
 with_decimal_contextvar
+with_sqlite3
 enable_loadable_sqlite_extensions
 with_dbmliborder
 enable_ipv6
@@ -1954,6 +1955,8 @@ Optional Packages:
   --with-decimal-contextvar
                           build _decimal module using a coroutine-local rather
                           than a thread-local context (default is yes)
+  --with-sqlite3=[auto|no] detect SQLite or disable the sqlite3 extension
+                          (default is auto)
   --with-dbmliborder=db1:db2:...
                           override order to check db backends for dbm; a valid
                           value is a colon separated string with the backend
@@ -17112,6 +17115,19 @@ printf "%s\n" "$with_decimal_contextvar" >&6; }
 
 
 
+# Check whether --with-sqlite3 was given.
+if test ${with_sqlite3+y}; then
+  :
+else
+  with_sqlite3=auto
+fi
+case $with_sqlite3 in
+  auto|no) ;;
+  *) as_fn_error $? "--with-sqlite3 must be auto or no" "$LINENO" 5 ;;
+esac
+have_sqlite3=no
+have_supported_sqlite3=no
+if test "$with_sqlite3" != no; then
   if test "$ac_sys_system" = "Emscripten" -a -z "$LIBSQLITE3_CFLAGS" -a -z "$LIBSQLITE3_LIBS"
 then :
 
@@ -17946,6 +17962,12 @@ LDFLAGS=$save_LDFLAGS
 LIBS=$save_LIBS
 
 
+
+else
+  LIBSQLITE3_CFLAGS=
+  LIBSQLITE3_LIBS=
+  have_sqlite3_load_extension=no
+fi
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for --enable-loadable-sqlite-extensions" >&5
 printf %s "checking for --enable-loadable-sqlite-extensions... " >&6; }

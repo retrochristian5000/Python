@@ -4653,6 +4653,15 @@ fi
 
 AC_MSG_RESULT([$with_decimal_contextvar])
 
+AC_ARG_WITH([sqlite3],
+  [AS_HELP_STRING([--with-sqlite3=@<:@auto|no@:>@],
+    [detect SQLite or disable the sqlite3 extension (default is auto)])],
+  [], [with_sqlite3=auto])
+AS_CASE([$with_sqlite3], [auto|no], [],
+  [AC_MSG_ERROR([--with-sqlite3 must be auto or no])])
+have_sqlite3=no
+have_supported_sqlite3=no
+AS_IF([test "$with_sqlite3" != no], [
 dnl detect sqlite3 from Emscripten emport
 PY_CHECK_EMSCRIPTEN_PORT([LIBSQLITE3], [-sUSE_SQLITE3])
 
@@ -4717,6 +4726,12 @@ dnl hence CPPFLAGS instead of CFLAGS.
       have_supported_sqlite3=no
     ])
   ])
+])
+
+], [
+  LIBSQLITE3_CFLAGS=
+  LIBSQLITE3_LIBS=
+  have_sqlite3_load_extension=no
 ])
 
 dnl Check for support for loadable sqlite extensions
