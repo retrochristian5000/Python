@@ -7774,7 +7774,6 @@ parse_file_actions(PyObject *file_actions,
                    PyObject *temp_buffer)
 {
     PyObject *seq;
-    PyObject *file_action = NULL;
     PyObject *tag_obj;
 
     seq = PySequence_Fast(file_actions,
@@ -7783,6 +7782,15 @@ parse_file_actions(PyObject *file_actions,
         return -1;
     }
 
+    // Argument conversion may run Python code that mutates the input list.
+    // Own an immutable snapshot before taking any borrowed item references.
+    PyObject *snapshot = PySequence_Tuple(seq);
+    Py_DECREF(seq);
+    if (snapshot == NULL) {
+        return -1;
+    }
+    seq = snapshot;
+
     errno = posix_spawn_file_actions_init(file_actionsp);
     if (errno) {
         posix_error();
@@ -7790,9 +7798,8 @@ parse_file_actions(PyObject *file_actions,
         return -1;
     }
 
-    for (Py_ssize_t i = 0; i < PySequence_Fast_GET_SIZE(seq); ++i) {
-        file_action = PySequence_Fast_GET_ITEM(seq, i);
-        Py_INCREF(file_action);
+    for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(seq); ++i) {
+        PyObject *file_action = PyTuple_GET_ITEM(seq, i);
         if (!PyTuple_Check(file_action) || !PyTuple_GET_SIZE(file_action)) {
             PyErr_SetString(PyExc_TypeError,
                 "Each file_actions element must be a non-empty tuple");
@@ -7885,16 +7892,14 @@ parse_file_actions(PyObject *file_actions,
                 goto fail;
             }
         }
-        Py_DECREF(file_action);
     }
 
     Py_DECREF(seq);
     return 0;
 
 fail:
-    Py_DECREF(seq);
-    Py_DECREF(file_action);
     (void)posix_spawn_file_actions_destroy(file_actionsp);
+    Py_DECREF(seq);
     return -1;
 }
 
