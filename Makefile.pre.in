@@ -1005,7 +1005,8 @@ platform: $(PYTHON_FOR_BUILD_DEPS) pybuilddir.txt
 # problems by creating a dummy pybuilddir.txt just to allow interpreter
 # initialization to succeed.  It will be overwritten by generate-posix-vars
 # or removed in case of failure.
-pybuilddir.txt: $(PYTHON_FOR_BUILD_DEPS)
+pybuilddir.txt: $(PYTHON_FOR_BUILD_DEPS) Makefile pyconfig.h \
+		$(srcdir)/Lib/sysconfig/__init__.py $(srcdir)/Lib/sysconfig/__main__.py
 	@echo "none" > ./pybuilddir.txt
 	$(RUNSHARED) $(PYTHON_FOR_BUILD) -S -X pathconfig_warnings=0 -m sysconfig --generate-posix-vars ;\
 	if test $$? -ne 0 ; then \
@@ -1014,8 +1015,24 @@ pybuilddir.txt: $(PYTHON_FOR_BUILD_DEPS)
 		exit 1 ; \
 	fi
 
-$(BUILD_DETAILS): pybuilddir.txt
-	$(RUNSHARED) $(PYTHON_FOR_BUILD) $(srcdir)/Tools/build/generate-build-details.py `cat pybuilddir.txt`/$(BUILD_DETAILS)
+# The JSON lives in pybuilddir.txt's directory, not the build root.
+# Track successful generation separately; recover missing output on demand.
+.PHONY: $(BUILD_DETAILS) build-details-missing
+$(BUILD_DETAILS): $(BUILD_DETAILS).stamp
+
+$(BUILD_DETAILS).stamp: pybuilddir.txt $(srcdir)/Tools/build/generate-build-details.py \
+        $(if $(shell test -s pybuilddir.txt && test -f "$$(cat pybuilddir.txt)/$(BUILD_DETAILS)" && printf yes),,build-details-missing)
+	@set -e; rm -f "$@"; \
+	target="$$(cat pybuilddir.txt)/$(BUILD_DETAILS)"; \
+	tmp="$$target.tmp.$$$$"; \
+	trap 'rm -f "$$tmp"' 0; trap 'exit 1' 1 2 3 15; \
+	$(RUNSHARED) $(PYTHON_FOR_BUILD) $(srcdir)/Tools/build/generate-build-details.py "$$tmp"; \
+	if test -f "$$target" && cmp -s "$$tmp" "$$target"; then \
+	    :; \
+	else \
+	    mv -f "$$tmp" "$$target"; \
+	fi; \
+	touch "$@"
 
 # Build static library
 $(LIBRARY): $(LIBRARY_OBJS)
@@ -1556,11 +1573,16 @@ $(LIBHACL_HMAC_LIB_STATIC): $(LIBHACL_HMAC_OBJS)
 # targets. ln --relative is not portable.
 .PHONY: sharedmods
 sharedmods: $(SHAREDMODS) pybuilddir.txt
-	@target=`cat pybuilddir.txt`; \
-	$(MKDIR_P) $$target; \
+	@set -e; target=$$(cat pybuilddir.txt); \
+	$(MKDIR_P) "$$target"; \
 	for mod in X $(SHAREDMODS); do \
-		if test $$mod != X; then \
-			$(LN) -sf ../../$$mod $$target/`basename $$mod`; \
+		if test "$$mod" != X; then \
+			dest="$$target/$$(basename "$$mod")"; \
+			if test -L "$$dest" && \
+			    test "$$(readlink "$$dest" 2>/dev/null || true)" = "../../$$mod"; then \
+				continue; \
+			fi; \
+			$(LN) -sf "../../$$mod" "$$dest"; \
 		fi; \
 	done
 
@@ -3370,7 +3392,7 @@ clean-retain-profile: pycremoval
 	find build -name 'fficonfig.h' -exec rm -f {} ';' || true
 	find build -name '*.py' -exec rm -f {} ';' || true
 	find build -name '*.py[co]' -exec rm -f {} ';' || true
-	-rm -f pybuilddir.txt
+	-rm -f pybuilddir.txt $(BUILD_DETAILS).stamp
 	-rm -f _bootstrap_python
 	-rm -rf web_example python.mjs python.wasm python*.symbols python*.map
 	-rm -f Programs/_testembed Programs/_freeze_module

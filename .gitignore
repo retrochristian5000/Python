@@ -153,6 +153,7 @@ Tools/unicode/data/
 /profile-bolt-stamp
 /profile-gen-stamp
 /pybuilddir.txt
+/build-details*.json.stamp
 /pyconfig.h
 /python-config
 /python-config.py

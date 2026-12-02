@@ -1,7 +1,8 @@
 # This Makefile is independent of CPython's main build.
 TESTS = config-sub-apple.test configure-header-policy.test \
         arm64e-configure.test optional-probes.test \
-        freeze-module-stable.test configure-macros.test makesetup-wiring.test
+        freeze-module-stable.test configure-macros.test makesetup-wiring.test \
+        build-metadata-stable.test
 check_SCRIPTS = $(TESTS)
 TEST_LOG_COMPILER = $(SHELL)
 AM_TESTS_ENVIRONMENT = \

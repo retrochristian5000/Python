@@ -24,7 +24,7 @@ make -j2 check
 Use `test-suite.log` and the individual `.log` / `.trs` files to
 inspect results. A failed test makes `make check` fail. Automake's exit
 status 77 means skipped. Use `make clean` to remove test artifacts.
-The seven registered tests remain usable independently in Tools/build.
+The eight registered tests remain usable independently in Tools/build.
 
 The generated configure, Makefile.in, aclocal.m4 and helper scripts
 are intentionally untracked; regenerate this separate maintainer package
