@@ -1596,21 +1596,33 @@ Modules/Setup.bootstrap: $(srcdir)/Modules/Setup.bootstrap.in config.status
 Modules/Setup.stdlib: $(srcdir)/Modules/Setup.stdlib.in config.status
 	./config.status $@
 
-Makefile Modules/config.c: Makefile.pre \
+# Makefile is remade by GNU Make before the normal dependency graph runs.
+# A missing config.c must not rewrite the Makefile currently being used.
+Makefile: Makefile.pre \
 				$(srcdir)/Modules/config.c.in \
 				$(MAKESETUP) \
 				$(srcdir)/Modules/Setup \
 				Modules/Setup.local \
 				Modules/Setup.bootstrap \
 				Modules/Setup.stdlib
-	$(MAKESETUP) -c $(srcdir)/Modules/config.c.in \
+	$(MAKESETUP) -c - \
+				-s Modules \
+				Modules/Setup.local \
+				Modules/Setup.stdlib \
+				Modules/Setup.bootstrap \
+				$(srcdir)/Modules/Setup
+	@echo "The Makefile was updated, you may need to re-run make."
+
+# The Makefile depends on every Setup input and its generator. Rebuild
+# the builtin table after a change, or recover it independently if missing.
+Modules/config.c: Makefile
+	$(MAKESETUP) -m - -c $(srcdir)/Modules/config.c.in \
 				-s Modules \
 				Modules/Setup.local \
 				Modules/Setup.stdlib \
 				Modules/Setup.bootstrap \
 				$(srcdir)/Modules/Setup
 	@mv config.c Modules
-	@echo "The Makefile was updated, you may need to re-run make."
 
 .PHONY: regen-test-frozenmain
 regen-test-frozenmain: $(BUILDPYTHON)
@@ -3135,7 +3147,6 @@ frameworkinstallmobileheaders: frameworkinstallunversionedstructure inclinstall
 # Build the toplevel Makefile
 Makefile.pre: $(srcdir)/Makefile.pre.in config.status
 	CONFIG_FILES=Makefile.pre CONFIG_HEADERS= ./config.status
-	$(MAKE) -f Makefile.pre Makefile
 
 # Run the configure script.
 config.status:	$(srcdir)/configure

@@ -62,7 +62,7 @@ do
 	-c)	shift; config=$1; shift;;
 	-m)	shift; makepre=$1; shift;;
 	--)	shift; break;;
-	-n)	noobjects=yes;;
+	-n)	noobjects=yes; shift;;
 	-*)	echo "$usage" 1>&2; exit 2;;
 	*)	break;;
 	esac
@@ -87,19 +87,26 @@ esac
 NL='\
 '
 
-# Main loop
-for i in ${*-Setup}
+# Stage the input stream before parsing it. In a POSIX shell a pipeline
+# reports only the final command's status, so a failed cat or sed could
+# otherwise publish an incomplete module configuration.
+work=$(mktemp -d .makesetup.XXXXXXXX) || exit 1
+trap 'rm -rf "$work"' 0
+trap 'exit 1' 1 2 3 15
+if [ "$#" -eq 0 ]; then
+	set -- Setup
+fi
+for i
 do
 	echo ''  # Add a linebreak so we don't choke on files missing EOL.
 	case $i in
 	-n)	echo '*noobjects*';;
-	*)	echo '*doconfig*'; cat "$i";;
+	*)	echo '*doconfig*'; cat "$i" || exit 1;;
 	esac
-done |
-sed -e 's/[ 	]*#.*//' -e '/^[ 	]*$/d' |
+done > "$work/input"
+sed -e 's/[ 	]*#.*//' -e '/^[ 	]*$/d' "$work/input" > "$work/cleaned"
 (
-	rulesf="@rules.$$"
-	trap 'rm -f $rulesf' 0 1 2 3
+	rulesf="$work/rules"
 	echo "
 # Rules appended by makesetup
 " >$rulesf
@@ -312,7 +319,7 @@ sed -e 's/[ 	]*#.*//' -e '/^[ 	]*$/d' |
 
 		/MARKER 2/i$NL$INITBITS
 
-		" $config >config.c
+		" "$config" >"$work/config.c"
 	    ;;
 	esac
 
@@ -321,9 +328,8 @@ sed -e 's/[ 	]*#.*//' -e '/^[ 	]*$/d' |
 	*)
 		# macOS' sed has issues with 'a' command. Use 'r' command with an
 		# external replacement file instead.
-		sedf="@sed.in.$$"
-		sedr="@sed.replace.$$"
-		trap 'rm -f $sedf $sedr' 0 1 2 3
+		sedf="$work/sed.in"
+		sedr="$work/sed.replace"
 		echo "$NL$NL$DEFS" | sed 's/\\$//' > $sedr
 		echo "1i\\" >$sedf
 		str="# Generated automatically from $makepre by makesetup."
@@ -334,11 +340,18 @@ sed -e 's/[ 	]*#.*//' -e '/^[ 	]*$/d' |
 		echo "s%_MODOBJS_%$OBJS%" >>$sedf
 		echo "s%_MODLIBS_%$LIBS%" >>$sedf
 		echo "/Definitions added by makesetup/r $sedr" >>$sedf
-		sed -f $sedf $makepre >Makefile
-		cat $rulesf >>Makefile
-		rm -f $sedf $sedr
+		sed -f "$sedf" "$makepre" >"$work/Makefile"
+		cat "$rulesf" >>"$work/Makefile"
 	    ;;
 	esac
 
-	rm -f $rulesf
-)
+	# Both requested outputs must be generated successfully before either
+	# replaces its previous version. The scratch directory is on the same
+	# filesystem, so each rename publishes a complete file.
+	if [ "$config" != - ]; then
+		mv "$work/config.c" config.c
+	fi
+	if [ "$makepre" != - ]; then
+		mv "$work/Makefile" Makefile
+	fi
+) < "$work/cleaned"
