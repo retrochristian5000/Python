@@ -28825,6 +28825,61 @@ printf "%s\n" "no" >&6; }
   LIBS=$save_LIBS
 fi
 
+if test "$readline_required" != no && test "$with_readline" != no; then
+  save_CFLAGS=$CFLAGS
+  save_CPPFLAGS=$CPPFLAGS
+  save_LDFLAGS=$LDFLAGS
+  save_LIBS=$LIBS
+  CPPFLAGS="$CPPFLAGS $READLINE_CFLAGS"
+  LIBS="$READLINE_LIBS $LIBS"
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether the loaded readline library matches $readline_required" >&5
+printf %s "checking whether the loaded readline library matches $readline_required... " >&6; }
+  if test "$cross_compiling" = yes; then
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: not run while cross-compiling" >&5
+printf "%s\n" "not run while cross-compiling" >&6; }
+  else
+    cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+    #include <stdio.h>
+    #include <string.h>
+    #ifdef WITH_EDITLINE
+    # include <editline/readline.h>
+    #else
+    # include <readline/readline.h>
+    #endif
+int
+main (void)
+{
+    const char *version = rl_library_version;
+    if (version == NULL) {
+        fprintf(stderr, "readline library returned no version\n");
+        return 1;
+    }
+    fprintf(stderr, "readline library version: %s\n", version);
+    int is_editline = strncmp(version, "EditLine wrapper", 16) == 0;
+    #ifdef WITH_EDITLINE
+    return !is_editline;
+    #else
+    return is_editline;
+    #endif
+}
+_ACEOF
+    if ac_fn_c_try_run "$LINENO"; then
+      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+printf "%s\n" "yes" >&6; }
+    else
+      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+      as_fn_error $? "requested readline backend ($readline_required) does not match the loaded library or the test executable failed; see config.log; select --with-readline=editline for libedit or provide genuine GNU Readline headers and library flags" "$LINENO" 5
+    fi
+    rm -f core *.core core.conftest.* gmon.out bb.out conftest$ac_exeext conftest.$ac_objext conftest.beam conftest.$ac_ext
+  fi
+  CFLAGS=$save_CFLAGS
+  CPPFLAGS=$save_CPPFLAGS
+  LDFLAGS=$save_LDFLAGS
+  LIBS=$save_LIBS
+fi
+
 if test "$readline_required" != no && test "$with_readline" = no; then
   as_fn_error $? "requested readline backend ($readline_required) is unavailable or cannot link; inspect config.log for the header/compiler/linker failure and check LIBREADLINE_CFLAGS/LIBREADLINE_LIBS or LIBEDIT_CFLAGS/LIBEDIT_LIBS" "$LINENO" 5
 fi

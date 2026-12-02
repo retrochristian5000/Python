@@ -7120,6 +7120,41 @@ AS_VAR_IF([with_readline], [no], [], [
   ])
 ])
 
+dnl A compatible symbol set does not identify the actual provider. In
+dnl particular, Darwin's system -lreadline may resolve to libedit.
+AS_IF([test "$readline_required" != no && test "$with_readline" != no], [
+  WITH_SAVE_ENV([
+    CPPFLAGS="$CPPFLAGS $READLINE_CFLAGS"
+    LIBS="$READLINE_LIBS $LIBS"
+    AC_MSG_CHECKING([whether the loaded readline library matches $readline_required])
+    AC_RUN_IFELSE([AC_LANG_PROGRAM([[
+    #include <stdio.h>
+    #include <string.h>
+    #ifdef WITH_EDITLINE
+    # include <editline/readline.h>
+    #else
+    # include <readline/readline.h>
+    #endif
+    ]], [[
+    const char *version = rl_library_version;
+    if (version == NULL) {
+        fprintf(stderr, "readline library returned no version\n");
+        return 1;
+    }
+    fprintf(stderr, "readline library version: %s\n", version);
+    int is_editline = strncmp(version, "EditLine wrapper", 16) == 0;
+    #ifdef WITH_EDITLINE
+    return !is_editline;
+    #else
+    return is_editline;
+    #endif
+    ]])], [AC_MSG_RESULT([yes])], [
+      AC_MSG_RESULT([no])
+      AC_MSG_ERROR([requested readline backend ($readline_required) does not match the loaded library or the test executable failed; see config.log; select --with-readline=editline for libedit or provide genuine GNU Readline headers and library flags])
+    ], [AC_MSG_RESULT([not run while cross-compiling])])
+  ])
+])
+
 AS_IF([test "$readline_required" != no && test "$with_readline" = no], [
   AC_MSG_ERROR([requested readline backend ($readline_required) is unavailable or cannot link; inspect config.log for the header/compiler/linker failure and check LIBREADLINE_CFLAGS/LIBREADLINE_LIBS or LIBEDIT_CFLAGS/LIBEDIT_LIBS])
 ])
