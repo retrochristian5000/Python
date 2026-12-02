@@ -34,6 +34,34 @@ class DarwinProcessInfoTests(unittest.TestCase):
             self.assertGreater(resident, 0)
             self.assertGreater(footprint, 0)
 
+    def test_vm_info(self):
+        required = {
+            "resident_bytes", "resident_peak_bytes",
+            "physical_footprint_bytes", "virtual_bytes",
+            "internal_bytes", "external_bytes", "compressed_bytes",
+            "reusable_bytes", "page_size_bytes", "region_count",
+            "physical_footprint_peak_bytes",
+        }
+        for _ in range(10):
+            info = _darwin.vm_info()
+            self.assertEqual(info.keys(), required)
+            for key, value in info.items():
+                if key == "physical_footprint_peak_bytes" and value is None:
+                    continue
+                self.assertIsInstance(value, int, key)
+                self.assertGreaterEqual(value, 0, key)
+            for key in ("resident_bytes", "physical_footprint_bytes",
+                        "virtual_bytes", "page_size_bytes", "region_count"):
+                self.assertGreater(info[key], 0, key)
+            page_size = info["page_size_bytes"]
+            self.assertEqual(page_size & (page_size - 1), 0)
+            # Do not assume RSS and footprint have a fixed ordering:
+            # compressed memory and shared mappings affect them differently.
+
+    def test_vm_info_no_arguments(self):
+        with self.assertRaises(TypeError):
+            _darwin.vm_info(None)
+
     def test_memory_info_no_arguments(self):
         with self.assertRaises(TypeError):
             _darwin.memory_info(None)
