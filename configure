@@ -28007,10 +28007,9 @@ printf "%s\n" "#define SIZEOF_WCHAR_T $ac_cv_sizeof_wchar_t" >>confdefs.h
 
 fi
 
-# check whether wchar_t is signed or not
+# Prove unsigned wchar_t at compile time, including cross builds.
 if test "$wchar_h" = yes
 then
-  # check whether wchar_t is signed or not
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether wchar_t is signed" >&5
 printf %s "checking whether wchar_t is signed... " >&6; }
 if test ${ac_cv_wchar_t_signed+y}
@@ -28018,33 +28017,21 @@ then :
   printf %s "(cached) " >&6
 else case e in #(
   e)
-  if test "$cross_compiling" = yes
-then :
-  ac_cv_wchar_t_signed=yes
-else case e in #(
-  e) cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
 /* end confdefs.h.  */
 
   #include <wchar.h>
-  int main()
-  {
-	/* Success: exit code 0 */
-        return ((((wchar_t) -1) < ((wchar_t) 0)) ? 0 : 1);
-  }
+  _Static_assert((wchar_t)-1 > (wchar_t)0, "wchar_t is signed");
 
 _ACEOF
-if ac_fn_c_try_run "$LINENO"
+if ac_fn_c_try_compile "$LINENO"
 then :
-  ac_cv_wchar_t_signed=yes
+  ac_cv_wchar_t_signed=no
 else case e in #(
-  e) ac_cv_wchar_t_signed=no ;;
+  e) ac_cv_wchar_t_signed=yes ;;
 esac
 fi
-rm -f core *.core core.conftest.* gmon.out bb.out conftest$ac_exeext \
-  conftest.$ac_objext conftest.beam conftest.$ac_ext ;;
-esac
-fi
- ;;
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext ;;
 esac
 fi
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_wchar_t_signed" >&5
@@ -28054,8 +28041,9 @@ fi
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether wchar_t is usable" >&5
 printf %s "checking whether wchar_t is usable... " >&6; }
 # wchar_t is only usable if it maps to an unsigned type
-if test "$ac_cv_sizeof_wchar_t" -ge 2 \
-          -a "$ac_cv_wchar_t_signed" = "no"
+if test "$wchar_h" = yes &&
+   test "$ac_cv_sizeof_wchar_t" -ge 2 &&
+   test "$ac_cv_wchar_t_signed" = no
 then
 
 printf "%s\n" "#define HAVE_USABLE_WCHAR_T 1" >>confdefs.h
