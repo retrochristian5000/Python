@@ -4746,6 +4746,14 @@ AC_ARG_ENABLE([loadable-sqlite-extensions],
 dnl
 dnl Detect Tcl/Tk. Use pkg-config if available.
 dnl
+AC_ARG_WITH([tcltk],
+  [AS_HELP_STRING([--with-tcltk=@<:@auto|no@:>@],
+    [select Tcl/Tk discovery or disable tkinter (default: auto)])],
+  [], [with_tcltk=auto])
+AS_CASE([$with_tcltk], [auto|no], [],
+  [AC_MSG_ERROR([--with-tcltk must be auto or no])])
+have_tcltk=no
+AS_IF([test "$with_tcltk" != no], [
 found_tcltk=no
 for _QUERY in \
   "tcl >= 8.5.12 tk >= 8.5.12" \
@@ -4814,6 +4822,8 @@ WITH_SAVE_ENV([
     have_tcltk=no
   ])
 ])
+
+])dnl Tcl/Tk discovery
 
 dnl check for _gdbmmodule dependencies
 dnl NOTE: gdbm does not provide a pkgconf file.
@@ -7430,6 +7440,7 @@ PKG_CHECK_MODULES([CURSES], [$1],
 AS_VAR_POPDEF([curses_var])
 AS_VAR_POPDEF([panel_var])])
 
+AS_IF([test "$with_curses" != no], [
 # Detect the selected backend.  ncursesw/ncurses are found via pkg-config;
 # native curses has no .pc file and is left to the header/link probes below.
 # curses_libs/panel_libs drive the AC_SEARCH_LIBS fallback; for "no" they are
@@ -7683,6 +7694,7 @@ PY_CHECK_CURSES_FUNC([scr_set])
 CPPFLAGS=$ac_save_cppflags
 ])dnl have_curses != no
 ])dnl save env
+])dnl curses discovery
 
 AC_MSG_NOTICE([checking for device files])
 
@@ -8880,11 +8892,11 @@ PY_STDLIB_MOD([_ctypes],
   [], [test "$have_libffi" = yes],
   [$NO_STRICT_OVERFLOW_CFLAGS $LIBFFI_CFLAGS], [$LIBFFI_LIBS])
 PY_STDLIB_MOD([_curses],
-  [], [test "$have_curses" = "yes"],
+  [test "$with_curses" != no], [test "$have_curses" = "yes"],
   [$CURSES_CFLAGS], [$CURSES_LIBS]
 )
 PY_STDLIB_MOD([_curses_panel],
-  [], [test "$have_curses" = "yes" && test "$have_panel" = "yes"],
+  [test "$with_curses" != no], [test "$have_curses" = "yes" && test "$have_panel" = "yes"],
   [$PANEL_CFLAGS $CURSES_CFLAGS], [$PANEL_LIBS $CURSES_LIBS]
 )
 PY_STDLIB_MOD([_decimal],
@@ -8910,7 +8922,7 @@ PY_STDLIB_MOD([_sqlite3],
   [test "$have_supported_sqlite3" = "yes"],
   [$LIBSQLITE3_CFLAGS], [$LIBSQLITE3_LIBS])
 PY_STDLIB_MOD([_tkinter],
-  [], [test "$have_tcltk" = "yes"],
+  [test "$with_tcltk" != no], [test "$have_tcltk" = "yes"],
   [$TCLTK_CFLAGS], [$TCLTK_LIBS])
 PY_STDLIB_MOD([_uuid],
   [], [test "$have_uuid" = "yes"],

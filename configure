@@ -1154,6 +1154,7 @@ with_platlibdir
 with_wheel_pkg_dir
 with_readline
 with_curses
+with_tcltk
 with_computed_gotos
 with_tail_call_interp
 with_remote_debug
@@ -17981,6 +17982,17 @@ esac
 fi
 
 
+if test ${with_tcltk+y}; then
+  :
+else
+  with_tcltk=auto
+fi
+case $with_tcltk in
+  auto|no) ;;
+  *) as_fn_error $? "--with-tcltk must be auto or no" "$LINENO" 5 ;;
+esac
+have_tcltk=no
+if test "$with_tcltk" != no; then
 found_tcltk=no
 for _QUERY in \
   "tcl >= 8.5.12 tk >= 8.5.12" \
@@ -18261,6 +18273,8 @@ LIBS=$save_LIBS
 
 
 
+
+fi
 
 save_CFLAGS=$CFLAGS
 save_CPPFLAGS=$CPPFLAGS
@@ -29593,6 +29607,7 @@ printf "%s\n" "$with_curses" >&6; }
 
 
 
+if test "$with_curses" != no; then
 # Detect the selected backend.  ncursesw/ncurses are found via pkg-config;
 # native curses has no .pc file and is left to the header/link probes below.
 # curses_libs/panel_libs drive the AC_SEARCH_LIBS fallback; for "no" they are
@@ -33530,6 +33545,8 @@ LDFLAGS=$save_LDFLAGS
 LIBS=$save_LIBS
 
 
+fi
+
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for device files" >&5
 printf "%s\n" "$as_me: checking for device files" >&6;}
 
@@ -37138,7 +37155,7 @@ printf %s "checking for stdlib extension module _curses... " >&6; }
         if test "$py_cv_module__curses" != "n/a"
 then :
 
-    if true
+    if test "$with_curses" != no
 then :
   if test "$have_curses" = "yes"
 then :
@@ -37179,7 +37196,7 @@ printf %s "checking for stdlib extension module _curses_panel... " >&6; }
         if test "$py_cv_module__curses_panel" != "n/a"
 then :
 
-    if true
+    if test "$with_curses" != no
 then :
   if test "$have_curses" = "yes" && test "$have_panel" = "yes"
 then :
@@ -37427,7 +37444,7 @@ printf %s "checking for stdlib extension module _tkinter... " >&6; }
         if test "$py_cv_module__tkinter" != "n/a"
 then :
 
-    if true
+    if test "$with_tcltk" != no
 then :
   if test "$have_tcltk" = "yes"
 then :
