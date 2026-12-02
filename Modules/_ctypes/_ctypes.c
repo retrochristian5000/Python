@@ -6394,9 +6394,17 @@ _ctypes_mod_exec(PyObject *mod)
     // the dlmalloc allocator initializes itself to avoid data races
     // in free-threading.
     void *codeloc = NULL;
-    void *ptr = Py_ffi_closure_alloc(sizeof(void *), &codeloc);
+    void *ptr = Py_ffi_closure_alloc(sizeof(ffi_closure), &codeloc);
     if (ptr == NULL) {
-        PyErr_NoMemory();
+        if (!PyErr_Occurred()) {
+            PyErr_NoMemory();
+        }
+        return -1;
+    }
+    if (codeloc == NULL) {
+        Py_ffi_closure_free(ptr);
+        PyErr_SetString(PyExc_RuntimeError,
+                        "libffi returned no executable closure address");
         return -1;
     }
     Py_ffi_closure_free(ptr);

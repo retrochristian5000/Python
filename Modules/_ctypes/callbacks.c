@@ -349,7 +349,14 @@ CThunkObject *_ctypes_alloc_callback(ctypes_state *st,
 
     p->pcl_write = Py_ffi_closure_alloc(sizeof(ffi_closure), &p->pcl_exec);
     if (p->pcl_write == NULL) {
-        PyErr_NoMemory();
+        if (!PyErr_Occurred()) {
+            PyErr_NoMemory();
+        }
+        goto error;
+    }
+    if (p->pcl_exec == NULL) {
+        PyErr_SetString(PyExc_RuntimeError,
+                        "libffi returned no executable closure address");
         goto error;
     }
 
@@ -358,6 +365,9 @@ CThunkObject *_ctypes_alloc_callback(ctypes_state *st,
     for (i = 0; i < nargs; ++i) {
         PyObject *cnv = cnvs[i]; // borrowed ref
         p->atypes[i] = _ctypes_get_ffi_type(st, cnv);
+        if (p->atypes[i] == NULL) {
+            goto error;
+        }
     }
     p->atypes[i] = NULL;
 
@@ -418,7 +428,8 @@ CThunkObject *_ctypes_alloc_callback(ctypes_state *st,
     } else
 #endif
     {
-#if defined(USING_APPLE_OS_LIBFFI) && defined(__arm64__)
+#if (defined(__APPLE__) && defined(__arm64e__)) || \
+    (defined(USING_APPLE_OS_LIBFFI) && defined(__arm64__))
         PyErr_Format(PyExc_NotImplementedError, "ffi_prep_closure_loc() is missing");
         goto error;
 #else

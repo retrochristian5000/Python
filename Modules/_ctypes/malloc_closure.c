@@ -16,6 +16,8 @@
 #include "ctypes.h"
 #include "pycore_mmap.h"          // _PyAnnotateMemoryMap()
 
+/* ARM64e requires libffi-managed authenticated executable closures. */
+#if !defined(__APPLE__) || !defined(__arm64e__)
 /* BLOCKSIZE can be adjusted.  Larger blocksize will take a larger memory
    overhead, but allocate less blocks from the system.  It may be that some
    systems have a limit of how many mmap'd blocks can be open.
@@ -98,6 +100,7 @@ static void more_core(void)
         ++item;
     }
 }
+#endif
 
 /******************************************************************/
 
@@ -109,7 +112,7 @@ void Py_ffi_closure_free(void *p)
 # ifdef HAVE_BUILTIN_AVAILABLE
     if (__builtin_available(macos 10.15, ios 13, watchos 6, tvos 13, *)) {
 #  else
-    if (ffi_closure_free != NULL) {
+    if (ffi_closure_alloc != NULL && ffi_closure_free != NULL) {
 #  endif
 #endif
         ffi_closure_free(p);
@@ -118,22 +121,28 @@ void Py_ffi_closure_free(void *p)
     }
 #endif
 #endif
+#if defined(__APPLE__) && defined(__arm64e__)
+    (void)p;
+    Py_FatalError("arm64e closure freed without libffi allocator");
+#else
     FT_MUTEX_LOCK(&malloc_closure_lock);
     ITEM *item = (ITEM *)p;
     item->next = free_list;
     free_list = item;
     FT_MUTEX_UNLOCK(&malloc_closure_lock);
+#endif
 }
 
 /* return one item from the free list, allocating more if needed */
 void *Py_ffi_closure_alloc(size_t size, void** codeloc)
 {
+    *codeloc = NULL;
 #ifdef HAVE_FFI_CLOSURE_ALLOC
 #ifdef USING_APPLE_OS_LIBFFI
 # ifdef HAVE_BUILTIN_AVAILABLE
     if (__builtin_available(macos 10.15, ios 13, watchos 6, tvos 13, *)) {
 # else
-    if (ffi_closure_alloc != NULL) {
+    if (ffi_closure_alloc != NULL && ffi_closure_free != NULL) {
 #  endif
 #endif
         return ffi_closure_alloc(size, codeloc);
@@ -141,6 +150,12 @@ void *Py_ffi_closure_alloc(size_t size, void** codeloc)
     }
 #endif
 #endif
+#if defined(__APPLE__) && defined(__arm64e__)
+    (void)size;
+    PyErr_SetString(PyExc_NotImplementedError,
+                    "arm64e requires libffi closure allocation");
+    return NULL;
+#else
     FT_MUTEX_LOCK(&malloc_closure_lock);
     ITEM *item;
     if (!free_list) {
@@ -160,4 +175,5 @@ void *Py_ffi_closure_alloc(size_t size, void** codeloc)
 #endif
     FT_MUTEX_UNLOCK(&malloc_closure_lock);
     return (void *)item;
+#endif
 }
