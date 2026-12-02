@@ -7,8 +7,6 @@ dnl aclocal 1.16, and pkg-config.
 dnl
 dnl It is recommended to use the Tools/build/regen-configure.sh shell script
 dnl to regenerate the configure script.
-dnl For local edits with unchanged macro dependencies, --local reuses the
-dnl checked-in aclocal.m4 and runs only autoconf and autoheader 2.72.
 dnl
 
 # Set VERSION so we only need to edit in one place (i.e., here)

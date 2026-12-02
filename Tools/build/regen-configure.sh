@@ -28,24 +28,7 @@ if [[ ${1:-} == --local ]]; then
     autoheader_cmd=${AUTOHEADER:-autoheader}
     for tool in "$autoconf_cmd" "$autoheader_cmd"; do
         version=$("$tool" --version)
-        if [[ ${version%%
-
-if podman --version &>/dev/null; then
-    RUNTIME="podman"
-elif docker --version &>/dev/null; then
-    RUNTIME="docker"
-else
-    echo "$@ needs either Podman or Docker container runtime." >&2
-    exit 1
-fi
-
-PATH_OPT=""
-if command -v selinuxenabled >/dev/null && selinuxenabled; then
-    PATH_OPT=":Z"
-fi
-
-"$RUNTIME" run --rm -v "$abs_srcdir:$WORK_DIR$PATH_OPT" "$IMAGE"
-\n'*} != *' (GNU Autoconf) 2.72' ]]; then
+        if [[ ${version%%$'\n'*} != *' (GNU Autoconf) 2.72' ]]; then
             echo "GNU Autoconf 2.72 required: $tool" >&2
             exit 1
         fi
