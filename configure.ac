@@ -7026,6 +7026,7 @@ dnl library (tinfo ncursesw ncurses termcap). We now assume that libreadline
 dnl or readline.pc provide correct linker information.
 
 AH_TEMPLATE([WITH_EDITLINE], [Define to build the readline module against libedit.])
+readline_required=no
 
 AC_ARG_WITH(
   [readline],
@@ -7033,8 +7034,9 @@ AC_ARG_WITH(
                   [use libedit for backend or disable readline module])],
   [
     AS_CASE([$with_readline],
-      [editline|edit], [with_readline=edit],
-      [yes|readline], [with_readline=readline],
+      [editline|edit], [with_readline=edit; readline_required=editline],
+      [readline], [readline_required=readline],
+      [yes], [with_readline=readline],
       [no], [],
       [AC_MSG_ERROR([proper usage is --with(out)-readline@<:@=editline|readline|no@:>@])]
     )
@@ -7057,7 +7059,7 @@ AS_VAR_IF([with_readline], [readline], [
           READLINE_CFLAGS=${LIBREADLINE_CFLAGS-""}
           READLINE_LIBS=${LIBREADLINE_LIBS-"-lreadline"}
         ], [with_readline=no])
-      ], [with_readline=no])
+      ], [with_readline=no], [[#include <stdio.h>]])
     ])
   ])
 ])
@@ -7116,6 +7118,10 @@ AS_VAR_IF([with_readline], [no], [], [
       READLINE_LIBS=""
     ])
   ])
+])
+
+AS_IF([test "$readline_required" != no && test "$with_readline" = no], [
+  AC_MSG_ERROR([requested readline backend ($readline_required) is unavailable or cannot link; inspect config.log for the header/compiler/linker failure and check LIBREADLINE_CFLAGS/LIBREADLINE_LIBS or LIBEDIT_CFLAGS/LIBEDIT_LIBS])
 ])
 
 AC_MSG_CHECKING([how to link readline])

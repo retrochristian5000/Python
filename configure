@@ -28241,14 +28241,17 @@ fi
 
 
 
+readline_required=no
 # Check whether --with-readline was given.
 if test ${with_readline+y}
 then :
   withval=$with_readline;
     case $with_readline in #(
   editline|edit) :
-    with_readline=edit ;; #(
-  yes|readline) :
+    with_readline=edit; readline_required=editline ;; #(
+  readline) :
+    readline_required=readline ;; #(
+  yes) :
     with_readline=readline ;; #(
   no) :
      ;; #(
@@ -28337,7 +28340,7 @@ save_LIBS=$LIBS
       LIBS="$LIBS $LIBREADLINE_LIBS"
              for ac_header in readline/readline.h
 do :
-  ac_fn_c_check_header_compile "$LINENO" "readline/readline.h" "ac_cv_header_readline_readline_h" "$ac_includes_default"
+  ac_fn_c_check_header_compile "$LINENO" "readline/readline.h" "ac_cv_header_readline_readline_h" "#include <stdio.h>"
 if test "x$ac_cv_header_readline_readline_h" = xyes
 then :
   printf "%s\n" "#define HAVE_READLINE_READLINE_H 1" >>confdefs.h
@@ -28426,7 +28429,7 @@ save_LIBS=$LIBS
       LIBS="$LIBS $LIBREADLINE_LIBS"
              for ac_header in readline/readline.h
 do :
-  ac_fn_c_check_header_compile "$LINENO" "readline/readline.h" "ac_cv_header_readline_readline_h" "$ac_includes_default"
+  ac_fn_c_check_header_compile "$LINENO" "readline/readline.h" "ac_cv_header_readline_readline_h" "#include <stdio.h>"
 if test "x$ac_cv_header_readline_readline_h" = xyes
 then :
   printf "%s\n" "#define HAVE_READLINE_READLINE_H 1" >>confdefs.h
@@ -28820,6 +28823,10 @@ printf "%s\n" "no" >&6; }
   CPPFLAGS=$save_CPPFLAGS
   LDFLAGS=$save_LDFLAGS
   LIBS=$save_LIBS
+fi
+
+if test "$readline_required" != no && test "$with_readline" = no; then
+  as_fn_error $? "requested readline backend ($readline_required) is unavailable or cannot link; inspect config.log for the header/compiler/linker failure and check LIBREADLINE_CFLAGS/LIBREADLINE_LIBS or LIBEDIT_CFLAGS/LIBEDIT_LIBS" "$LINENO" 5
 fi
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking how to link readline" >&5
