@@ -1,0 +1,10 @@
+AC_PREREQ([2.72])
+AC_INIT([cpython-build-policy], [1.0])
+AC_CONFIG_SRCDIR([run-test.sh])
+AC_CONFIG_AUX_DIR([build-aux])
+AM_INIT_AUTOMAKE([1.16 foreign parallel-tests no-dist])
+AC_ARG_VAR([AUTOCONF], [Autoconf executable used by policy tests])
+AC_PATH_PROG([AUTOCONF], [autoconf])
+AS_IF([test -z "$AUTOCONF"], [AC_MSG_ERROR([autoconf is required for policy checks])])
+AC_CONFIG_FILES([Makefile])
+AC_OUTPUT
