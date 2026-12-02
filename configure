@@ -28760,6 +28760,54 @@ fi
 
 READLINE_CFLAGS=$(echo $READLINE_CFLAGS | sed 's/-D_XOPEN_SOURCE=600//g')
 
+if test "$with_readline" != no; then
+  save_CFLAGS=$CFLAGS
+  save_CPPFLAGS=$CPPFLAGS
+  save_LDFLAGS=$LDFLAGS
+  save_LIBS=$LIBS
+  CPPFLAGS="$CPPFLAGS $READLINE_CFLAGS"
+  LIBS="$READLINE_LIBS $LIBS"
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether the selected readline backend can be linked" >&5
+printf %s "checking whether the selected readline backend can be linked... " >&6; }
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+    #include <stdio.h>
+    #ifdef WITH_EDITLINE
+    # include <editline/readline.h>
+    #else
+    # include <readline/readline.h>
+    # include <readline/history.h>
+    #endif
+    static void callback(char *line) { (void)line; }
+int
+main (void)
+{
+    rl_callback_handler_install("", callback);
+    rl_callback_read_char();
+    rl_callback_handler_remove();
+    using_history();
+    add_history("");
+    return rl_library_version == NULL || rl_readline_version < 0;
+}
+_ACEOF
+  if ac_fn_c_try_link "$LINENO"; then
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+printf "%s\n" "yes" >&6; }
+  else
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+    with_readline=no
+    READLINE_CFLAGS=""
+    READLINE_LIBS=""
+  fi
+  rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+  CFLAGS=$save_CFLAGS
+  CPPFLAGS=$save_CPPFLAGS
+  LDFLAGS=$save_LDFLAGS
+  LIBS=$save_LIBS
+fi
+
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking how to link readline" >&5
 printf %s "checking how to link readline... " >&6; }
 if test "x$with_readline" = xno
@@ -28846,7 +28894,7 @@ else case e in #(
 int
 main (void)
 {
-void *x = rl_pre_input_hook
+void *volatile x = rl_pre_input_hook; (void)x
   ;
   return 0;
 }
@@ -28897,7 +28945,7 @@ else case e in #(
 int
 main (void)
 {
-void *x = rl_completion_display_matches_hook
+void *volatile x = rl_completion_display_matches_hook; (void)x
   ;
   return 0;
 }
@@ -28948,7 +28996,7 @@ else case e in #(
 int
 main (void)
 {
-void *x = rl_resize_terminal
+void *volatile x = rl_resize_terminal; (void)x
   ;
   return 0;
 }
@@ -28999,7 +29047,7 @@ else case e in #(
 int
 main (void)
 {
-int x = rl_change_environment
+volatile int x = rl_change_environment; (void)x
   ;
   return 0;
 }
@@ -29050,7 +29098,7 @@ else case e in #(
 int
 main (void)
 {
-void *x = rl_completion_matches
+void *volatile x = rl_completion_matches; (void)x
   ;
   return 0;
 }
@@ -29120,7 +29168,7 @@ else case e in #(
 int
 main (void)
 {
-void *x = append_history
+void *volatile x = append_history; (void)x
   ;
   return 0;
 }

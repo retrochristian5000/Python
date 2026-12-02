@@ -7077,6 +7077,37 @@ AS_VAR_IF([with_readline], [edit], [
 dnl pyconfig.h defines _XOPEN_SOURCE=700
 READLINE_CFLAGS=$(echo $READLINE_CFLAGS | sed 's/-D_XOPEN_SOURCE=600//g')
 
+dnl Metadata discovery alone does not validate the selected provider.
+AS_VAR_IF([with_readline], [no], [], [
+  WITH_SAVE_ENV([
+    CPPFLAGS="$CPPFLAGS $READLINE_CFLAGS"
+    LIBS="$READLINE_LIBS $LIBS"
+    AC_MSG_CHECKING([whether the selected readline backend can be linked])
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+    #include <stdio.h>
+    #ifdef WITH_EDITLINE
+    # include <editline/readline.h>
+    #else
+    # include <readline/readline.h>
+    # include <readline/history.h>
+    #endif
+    static void callback(char *line) { (void)line; }
+    ]], [[
+    rl_callback_handler_install("", callback);
+    rl_callback_read_char();
+    rl_callback_handler_remove();
+    using_history();
+    add_history("");
+    return rl_library_version == NULL || rl_readline_version < 0;
+    ]])], [AC_MSG_RESULT([yes])], [
+      AC_MSG_RESULT([no])
+      with_readline=no
+      READLINE_CFLAGS=""
+      READLINE_LIBS=""
+    ])
+  ])
+])
+
 AC_MSG_CHECKING([how to link readline])
 AS_VAR_IF([with_readline], [no], [
   AC_MSG_RESULT([no])
@@ -7110,7 +7141,7 @@ AS_VAR_IF([with_readline], [no], [
     # check for readline 4.0
     AC_CACHE_CHECK([for rl_pre_input_hook in -l$LIBREADLINE], [ac_cv_readline_rl_pre_input_hook], [
       AC_LINK_IFELSE(
-        [AC_LANG_PROGRAM([readline_includes], [void *x = rl_pre_input_hook])],
+        [AC_LANG_PROGRAM([readline_includes], [void *volatile x = rl_pre_input_hook; (void)x])],
         [ac_cv_readline_rl_pre_input_hook=yes], [ac_cv_readline_rl_pre_input_hook=no]
       )
     ])
@@ -7121,7 +7152,7 @@ AS_VAR_IF([with_readline], [no], [
     # also in 4.0
     AC_CACHE_CHECK([for rl_completion_display_matches_hook in -l$LIBREADLINE], [ac_cv_readline_rl_completion_display_matches_hook], [
       AC_LINK_IFELSE(
-        [AC_LANG_PROGRAM([readline_includes], [void *x = rl_completion_display_matches_hook])],
+        [AC_LANG_PROGRAM([readline_includes], [void *volatile x = rl_completion_display_matches_hook; (void)x])],
         [ac_cv_readline_rl_completion_display_matches_hook=yes], [ac_cv_readline_rl_completion_display_matches_hook=no]
       )
     ])
@@ -7132,7 +7163,7 @@ AS_VAR_IF([with_readline], [no], [
     # also in 4.0, but not in editline
       AC_CACHE_CHECK([for rl_resize_terminal in -l$LIBREADLINE], [ac_cv_readline_rl_resize_terminal], [
       AC_LINK_IFELSE(
-        [AC_LANG_PROGRAM([readline_includes], [void *x = rl_resize_terminal])],
+        [AC_LANG_PROGRAM([readline_includes], [void *volatile x = rl_resize_terminal; (void)x])],
         [ac_cv_readline_rl_resize_terminal=yes], [ac_cv_readline_rl_resize_terminal=no]
       )
     ])
@@ -7143,7 +7174,7 @@ AS_VAR_IF([with_readline], [no], [
     # rl_change_environment is in readline 6.3, but not in editline
     AC_CACHE_CHECK([for rl_change_environment in -l$LIBREADLINE], [ac_cv_readline_rl_change_environment], [
       AC_LINK_IFELSE(
-        [AC_LANG_PROGRAM([readline_includes], [int x = rl_change_environment])],
+        [AC_LANG_PROGRAM([readline_includes], [volatile int x = rl_change_environment; (void)x])],
         [ac_cv_readline_rl_change_environment=yes], [ac_cv_readline_rl_change_environment=no]
       )
     ])
@@ -7154,7 +7185,7 @@ AS_VAR_IF([with_readline], [no], [
     # check for readline 4.2
     AC_CACHE_CHECK([for rl_completion_matches in -l$LIBREADLINE], [ac_cv_readline_rl_completion_matches], [
       AC_LINK_IFELSE(
-        [AC_LANG_PROGRAM([readline_includes], [void *x = rl_completion_matches])],
+        [AC_LANG_PROGRAM([readline_includes], [void *volatile x = rl_completion_matches; (void)x])],
         [ac_cv_readline_rl_completion_matches=yes], [ac_cv_readline_rl_completion_matches=no]
       )
     ])
@@ -7169,7 +7200,7 @@ AS_VAR_IF([with_readline], [no], [
 
     AC_CACHE_CHECK([for append_history in -l$LIBREADLINE], [ac_cv_readline_append_history], [
       AC_LINK_IFELSE(
-        [AC_LANG_PROGRAM([readline_includes], [void *x = append_history])],
+        [AC_LANG_PROGRAM([readline_includes], [void *volatile x = append_history; (void)x])],
         [ac_cv_readline_append_history=yes], [ac_cv_readline_append_history=no]
       )
     ])
