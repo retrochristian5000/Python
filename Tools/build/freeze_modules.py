@@ -592,7 +592,10 @@ def regen_makefile(modules):
         freeze = (f'$(call FREEZE_MODULE_STABLE,{freezecmd},'
                   f'{src.frozenid},$(srcdir)/{pyfile})')
         rules.extend([
-            f'{frozen_header}: {pyfile} {freezedep}',
+            f'{frozen_header}: {frozen_header}.stamp',
+            '\t@test -f "$@"',
+            f'{frozen_header}.stamp: {pyfile} {freezedep} '
+            f'$(if $(wildcard {frozen_header}),,freeze-missing)',
             f'\t{freeze}',
             '',
         ])
