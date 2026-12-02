@@ -143,6 +143,11 @@ case $1 in
 		# parts
 		maybe_os=$field2-$field3
 		case $maybe_os in
+			# Apple simulator targets may omit the vendor.
+			ios*-simulator | tvos*-simulator | watchos*-simulator)
+				basic_machine=$field1-apple
+				basic_os=$maybe_os
+				;;
 			nto-qnx* | linux-* | uclinux-uclibc* \
 			| uclinux-gnu* | kfreebsd*-gnu* | knetbsd*-gnu* | netbsd*-gnu* \
 			| netbsd*-eabi* | kopensolaris*-gnu* | cloudabi*-eabi* \
@@ -1872,6 +1877,10 @@ case $kernel-$os-$obj in
 	none--*)
 		# None (no kernel, i.e. freestanding / bare metal),
 		# can be paired with an machine code file format
+		;;
+	-simulator-)
+		echo "Invalid configuration '$1': simulator requires an Apple platform." 1>&2
+		exit 1
 		;;
 	-*-)
 		# Blank kernel with real OS is always fine.
