@@ -125,6 +125,12 @@ parser.add_argument(
 )
 
 parser.add_argument(
+    "--report",
+    action="store_true",
+    help="Report and enforce strict checks when generating stdlib info",
+)
+
+parser.add_argument(
     "--with-missing-stdlib-config",
     metavar="CONFIG_FILE",
     help="Path to JSON config file with custom missing module messages",
@@ -325,6 +331,8 @@ _MISSING_STDLIB_MODULE_MESSAGES = {pprint.pformat(messages)}
 '''
 
         output_path = self.builddir / "_missing_stdlib_info.py"
+        if output_path.is_file() and output_path.read_text(encoding="utf-8") == content:
+            return
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(content)
 
@@ -546,16 +554,16 @@ def main() -> None:
         names = checker.list_module_names(all=True)
         for name in sorted(names):
             print(name)
-    elif args.generate_missing_stdlib_info:
-        checker.check()
-        checker.generate_missing_stdlib_info(args.with_missing_stdlib_config)
     else:
         checker.check()
-        checker.summary(verbose=args.verbose)
-        try:
-            checker.check_strict_build()
-        except RuntimeError as e:
-            parser.exit(1, f"\nError: {e}\n")
+        if args.generate_missing_stdlib_info:
+            checker.generate_missing_stdlib_info(args.with_missing_stdlib_config)
+        if not args.generate_missing_stdlib_info or args.report:
+            checker.summary(verbose=args.verbose)
+            try:
+                checker.check_strict_build()
+            except RuntimeError as e:
+                parser.exit(1, f"\nError: {e}\n")
 
 
 if __name__ == "__main__":
