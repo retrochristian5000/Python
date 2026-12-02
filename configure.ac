@@ -5979,33 +5979,43 @@ PKG_CHECK_MODULES([LIBLZMA], [liblzma], [have_liblzma=yes], [
   ])
 ])
 
-dnl zstd 1.4.5 stabilised ZDICT_finalizeDictionary
-PKG_CHECK_MODULES([LIBZSTD], [libzstd >= 1.4.5], [have_libzstd=yes], [
+dnl zstd is optional for compression and remote debugging.
+AC_ARG_WITH([zstd],
+  [AS_HELP_STRING([--with-zstd=@<:@auto|yes|no@:>@],
+    [Zstandard support (default is auto)])],
+  [], [with_zstd=auto])
+AS_CASE([$with_zstd], [auto|yes|no], [],
+  [AC_MSG_ERROR([--with-zstd must be auto, yes, or no])])
+have_libzstd=no
+AS_IF([test "$with_zstd" != no], [
+  dnl Use the selected flags, including explicit overrides, for the link test.
+  PKG_CHECK_MODULES([LIBZSTD], [libzstd >= 1.4.5], [], [
+    LIBZSTD_CFLAGS=${LIBZSTD_CFLAGS-""}
+    LIBZSTD_LIBS=${LIBZSTD_LIBS-"-lzstd"}
+  ])
   WITH_SAVE_ENV([
     CPPFLAGS="$CPPFLAGS $LIBZSTD_CFLAGS"
-    LIBS="$LIBS $LIBZSTD_LIBS"
-    AC_SEARCH_LIBS([ZDICT_finalizeDictionary], [zstd], [
-      AC_MSG_CHECKING([ZSTD_VERSION_NUMBER >= 1.4.5])
-      AC_COMPILE_IFELSE([
-        AC_LANG_PROGRAM([@%:@include "zstd.h"], [
-          #if ZSTD_VERSION_NUMBER < 10405
-          #  error "zstd version is too old"
-          #endif
-        ])
-      ], [
-        AC_MSG_RESULT([yes])
-        AC_CHECK_HEADERS([zstd.h zdict.h], [have_libzstd=yes], [have_libzstd=no])
-      ], [
-        AC_MSG_RESULT([no])
-        have_libzstd=no
-      ])
-    ], [have_libzstd=no])
-    AS_VAR_IF([have_libzstd], [yes], [
-      LIBZSTD_CFLAGS=${LIBZSTD_CFLAGS-""}
-      LIBZSTD_LIBS=${LIBZSTD_LIBS-"-lzstd"}
-    ])
+    LIBS="$LIBZSTD_LIBS $LIBS"
+    AC_MSG_CHECKING([whether the selected libzstd can be linked])
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+    #include <zstd.h>
+    #include <zdict.h>
+    #if !defined(ZSTD_VERSION_NUMBER) || ZSTD_VERSION_NUMBER < 10405
+    #  error "zstd 1.4.5 or higher required"
+    #endif
+    ]], [[
+    ZDICT_params_t params = {0};
+    char dictionary[256];
+    size_t sample_size = 0;
+    size_t result = ZDICT_finalizeDictionary(dictionary, sizeof(dictionary),
+        "", 0, "", &sample_size, 0, params);
+    return ZSTD_isError(result) || ZSTD_versionNumber() < 10405;
+    ]])], [have_libzstd=yes], [have_libzstd=no])
+    AC_MSG_RESULT([$have_libzstd])
   ])
 ])
+AS_IF([test "$with_zstd" = yes && test "$have_libzstd" != yes],
+  [AC_MSG_ERROR([--with-zstd=yes requires usable libzstd >= 1.4.5])])
 
 dnl _remote_debugging module: optional zstd compression support
 dnl The module always builds, but zstd compression is only available when libzstd is found
