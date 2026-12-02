@@ -505,6 +505,7 @@ static const unsigned int _Py_STATX_KNOWN = (STATX_BASIC_STATS | STATX_BTIME
 #  define HAVE_SYMLINKAT_RUNTIME __builtin_available(macOS 10.10, iOS 8.0, *)
 #  define HAVE_FUTIMENS_RUNTIME __builtin_available(macOS 10.13, iOS 11.0, tvOS 11.0, watchOS 4.0, *)
 #  define HAVE_UTIMENSAT_RUNTIME __builtin_available(macOS 10.13, iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+#  define HAVE_PREADV_RUNTIME __builtin_available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
 #  define HAVE_PWRITEV_RUNTIME __builtin_available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
 #  define HAVE_MKFIFOAT_RUNTIME __builtin_available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 #  define HAVE_MKNODAT_RUNTIME __builtin_available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -580,6 +581,10 @@ static const unsigned int _Py_STATX_KNOWN = (STATX_BASIC_STATS | STATX_BTIME
 #    define HAVE_FUTIMENS_RUNTIME (futimens != NULL)
 #  endif
 
+#  ifdef HAVE_PREADV
+#    define HAVE_PREADV_RUNTIME (preadv != NULL)
+#  endif
+
 #  ifdef HAVE_PWRITEV
 #    define HAVE_PWRITEV_RUNTIME (pwritev != NULL)
 #  endif
@@ -630,6 +635,7 @@ static const unsigned int _Py_STATX_KNOWN = (STATX_BASIC_STATS | STATX_BTIME
 #  define HAVE_SYMLINKAT_RUNTIME 1
 #  define HAVE_FUTIMENS_RUNTIME 1
 #  define HAVE_UTIMENSAT_RUNTIME 1
+#  define HAVE_PREADV_RUNTIME 1
 #  define HAVE_PWRITEV_RUNTIME 1
 #  define HAVE_MKFIFOAT_RUNTIME 1
 #  define HAVE_MKNODAT_RUNTIME 1
@@ -12377,25 +12383,19 @@ os_preadv_impl(PyObject *module, int fd, PyObject *buffers, Py_off_t offset,
         Py_END_ALLOW_THREADS
     } while (n < 0 && errno == EINTR && !(async_err = PyErr_CheckSignals()));
 #else
-    do {
-#if defined(__APPLE__) && defined(__clang__)
-/* This entire function will be removed from the module dict when the API
- * is not available.
- */
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunguarded-availability"
-#pragma clang diagnostic ignored "-Wunguarded-availability-new"
-#endif
-        Py_BEGIN_ALLOW_THREADS
-        _Py_BEGIN_SUPPRESS_IPH
-        n = preadv(fd, iov, cnt, offset);
-        _Py_END_SUPPRESS_IPH
-        Py_END_ALLOW_THREADS
-    } while (n < 0 && errno == EINTR && !(async_err = PyErr_CheckSignals()));
-
-#if defined(__APPLE__) && defined(__clang__)
-#pragma clang diagnostic pop
-#endif
+    if (HAVE_PREADV_RUNTIME) {
+        do {
+            Py_BEGIN_ALLOW_THREADS
+            _Py_BEGIN_SUPPRESS_IPH
+            n = preadv(fd, iov, cnt, offset);
+            _Py_END_SUPPRESS_IPH
+            Py_END_ALLOW_THREADS
+        } while (n < 0 && errno == EINTR && !(async_err = PyErr_CheckSignals()));
+    }
+    else {
+        n = -1;
+        errno = ENOSYS;
+    }
 
 #endif
 
@@ -13084,25 +13084,19 @@ os_pwritev_impl(PyObject *module, int fd, PyObject *buffers, Py_off_t offset,
     } while (result < 0 && errno == EINTR && !(async_err = PyErr_CheckSignals()));
 #else
 
-#if defined(__APPLE__) && defined(__clang__)
-/* This entire function will be removed from the module dict when the API
- * is not available.
- */
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunguarded-availability"
-#pragma clang diagnostic ignored "-Wunguarded-availability-new"
-#endif
-    do {
-        Py_BEGIN_ALLOW_THREADS
-        _Py_BEGIN_SUPPRESS_IPH
-        result = pwritev(fd, iov, cnt, offset);
-        _Py_END_SUPPRESS_IPH
-        Py_END_ALLOW_THREADS
-    } while (result < 0 && errno == EINTR && !(async_err = PyErr_CheckSignals()));
-
-#if defined(__APPLE__) && defined(__clang__)
-#pragma clang diagnostic pop
-#endif
+    if (HAVE_PWRITEV_RUNTIME) {
+        do {
+            Py_BEGIN_ALLOW_THREADS
+            _Py_BEGIN_SUPPRESS_IPH
+            result = pwritev(fd, iov, cnt, offset);
+            _Py_END_SUPPRESS_IPH
+            Py_END_ALLOW_THREADS
+        } while (result < 0 && errno == EINTR && !(async_err = PyErr_CheckSignals()));
+    }
+    else {
+        result = -1;
+        errno = ENOSYS;
+    }
 
 #endif
 
@@ -18973,18 +18967,25 @@ posixmodule_exec(PyObject *m)
 {
     _posixstate *state = get_posix_state(m);
 
-#if defined(HAVE_PWRITEV)
-    if (HAVE_PWRITEV_RUNTIME) {} else {
-        PyObject* dct = PyModule_GetDict(m);
-
-        if (dct == NULL) {
+#if defined(HAVE_PREADV) && !defined(HAVE_PREADV2)
+    if (HAVE_PREADV_RUNTIME) {
+        // Available on the running system.
+    }
+    else {
+        PyObject *dct = PyModule_GetDict(m);
+        if (dct == NULL || PyDict_PopString(dct, "preadv", NULL) < 0) {
             return -1;
         }
+    }
+#endif
 
-        if (PyDict_PopString(dct, "pwritev", NULL) < 0) {
-            return -1;
-        }
-        if (PyDict_PopString(dct, "preadv", NULL) < 0) {
+#if defined(HAVE_PWRITEV) && !defined(HAVE_PWRITEV2)
+    if (HAVE_PWRITEV_RUNTIME) {
+        // Available on the running system.
+    }
+    else {
+        PyObject *dct = PyModule_GetDict(m);
+        if (dct == NULL || PyDict_PopString(dct, "pwritev", NULL) < 0) {
             return -1;
         }
     }
