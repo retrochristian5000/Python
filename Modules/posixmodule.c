@@ -16829,8 +16829,9 @@ error:
 static char *
 join_path_filename(const char *path_narrow, const char* filename, Py_ssize_t filename_len)
 {
-    Py_ssize_t path_len;
-    Py_ssize_t size;
+    size_t path_len;
+    size_t name_len;
+    size_t size;
     char *result;
 
     if (!path_narrow) { /* Default arg: "." */
@@ -16841,20 +16842,27 @@ join_path_filename(const char *path_narrow, const char* filename, Py_ssize_t fil
         path_len = strlen(path_narrow);
     }
 
-    if (filename_len == -1)
-        filename_len = strlen(filename);
+    assert(filename_len >= -1);
+    name_len = filename_len == -1 ? strlen(filename) : (size_t)filename_len;
 
-    /* The +1's are for the path separator and the NUL */
-    size = path_len + 1 + filename_len + 1;
+    /* Reserve space for the separator and NUL without overflowing. */
+    if (path_len > PY_SSIZE_T_MAX - 2 ||
+        name_len > PY_SSIZE_T_MAX - 2 - path_len) {
+        PyErr_NoMemory();
+        return NULL;
+    }
+    size = path_len + name_len + 2;
     result = PyMem_New(char, size);
     if (!result) {
         PyErr_NoMemory();
         return NULL;
     }
-    strcpy(result, path_narrow);
-    if (path_len > 0 && result[path_len - 1] != '/')
+    memcpy(result, path_narrow, path_len);
+    if (path_len > 0 && result[path_len - 1] != '/') {
         result[path_len++] = '/';
-    strcpy(result + path_len, filename);
+    }
+    memcpy(result + path_len, filename, name_len);
+    result[path_len + name_len] = '\0';
     return result;
 }
 

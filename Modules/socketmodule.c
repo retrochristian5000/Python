@@ -2582,7 +2582,7 @@ getsockaddrarg(PySocketSockObject *s, PyObject *args,
             addr->ss_sysaddr = AF_SYS_CONTROL;
 
             if (PyUnicode_Check(args)) {
-                struct ctl_info info;
+                struct ctl_info info = {0};
                 PyObject *ctl_name;
 
                 if (!PyArg_Parse(args, "O&",
@@ -2590,14 +2590,14 @@ getsockaddrarg(PySocketSockObject *s, PyObject *args,
                     return 0;
                 }
 
-                if (PyBytes_GET_SIZE(ctl_name) > (Py_ssize_t)sizeof(info.ctl_name)) {
+                Py_ssize_t name_len = PyBytes_GET_SIZE(ctl_name);
+                if (name_len >= (Py_ssize_t)sizeof(info.ctl_name)) {
                     PyErr_SetString(PyExc_ValueError,
                                     "provided string is too long");
                     Py_DECREF(ctl_name);
                     return 0;
                 }
-                strncpy(info.ctl_name, PyBytes_AS_STRING(ctl_name),
-                        sizeof(info.ctl_name));
+                memcpy(info.ctl_name, PyBytes_AS_STRING(ctl_name), name_len + 1);
                 Py_DECREF(ctl_name);
 
                 if (ioctl(get_sock_fd(s), CTLIOCGINFO, &info)) {
@@ -6891,10 +6891,12 @@ _socket_inet_ntoa_impl(PyObject *module, Py_buffer *packed_ip)
     memcpy(&packed_addr, packed_ip->buf, packed_ip->len);
     PyBuffer_Release(packed_ip);
 
-    _Py_COMP_DIAG_PUSH
-    _Py_COMP_DIAG_IGNORE_DEPR_DECLS
-    return PyUnicode_FromString(inet_ntoa(packed_addr));
-    _Py_COMP_DIAG_POP
+    char ip[INET_ADDRSTRLEN];
+    if (inet_ntop(AF_INET, &packed_addr, ip, sizeof(ip)) == NULL) {
+        PyErr_SetFromErrno(PyExc_OSError);
+        return NULL;
+    }
+    return PyUnicode_FromString(ip);
 }
 #endif // HAVE_INET_NTOA
 

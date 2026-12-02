@@ -5175,6 +5175,20 @@ class TestScandir(unittest.TestCase):
         self.assertEqual(fspath,
                          os.path.join(os.fsencode(self.path),bytes_filename))
 
+    @unittest.skipUnless(os.name == 'posix', 'POSIX path joining')
+    def test_join_path_filename_trailing_separator(self):
+        self.create_file('file.txt')
+        for path, name, separator in (
+            (self.path, 'file.txt', '/'),
+            (self.bytes_path, b'file.txt', b'/'),
+        ):
+            for root in (path, path + separator, path + separator * 2):
+                with self.subTest(root=root), os.scandir(root) as entries:
+                    entry = next(entries)
+                    self.assertEqual(entry.name, name)
+                    expected = root + (root[-1:] != separator) * separator + name
+                    self.assertEqual(entry.path, expected)
+
     def test_removed_dir(self):
         path = os.path.join(self.path, 'dir')
 
