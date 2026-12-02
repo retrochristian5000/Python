@@ -263,9 +263,10 @@ AC_DEFINE([_NETBSD_SOURCE], [1],
 # Retain the existing BSD visibility workaround on FreeBSD and related
 # systems using __BSD_VISIBLE in their headers, including Android's Bionic.
 # It is an internal libc macro, not a portable feature-test macro.
-# Do not export it into unrelated targets such as Darwin or glibc Linux.
+# OpenBSD derives it from _BSD_SOURCE in its own headers; leave that
+# decision to libc. Do not export it to Darwin or glibc Linux either.
 AS_CASE([$host_os],
-  [freebsd*|dragonfly*|openbsd*|linux-android*], [
+  [freebsd*|dragonfly*|linux-android*], [
     AC_DEFINE([__BSD_VISIBLE], [1],
               [Define on FreeBSD to activate all library features])
   ])
@@ -858,16 +859,14 @@ case $ac_sys_system/$ac_sys_release in
   # OpenBSD 4.6, but is fixed in 4.7.
   OpenBSD/2.* | OpenBSD/3.* | OpenBSD/4.@<:@0123456@:>@)
     define_xopen_source=no
-    # OpenBSD undoes our definition of __BSD_VISIBLE if _XOPEN_SOURCE is
-    # also defined. This can be overridden by defining _BSD_SOURCE
-    # As this has a different meaning on Linux, only define it on OpenBSD
+    # Request BSD interfaces through OpenBSD's public feature-test macro.
+    # Its libc determines __BSD_VISIBLE; do not define that private macro.
     AC_DEFINE([_BSD_SOURCE], [1],
               [Define on OpenBSD to activate all library features])
     ;;
   OpenBSD/*)
-    # OpenBSD undoes our definition of __BSD_VISIBLE if _XOPEN_SOURCE is
-    # also defined. This can be overridden by defining _BSD_SOURCE
-    # As this has a different meaning on Linux, only define it on OpenBSD
+    # Request BSD interfaces through OpenBSD's public feature-test macro.
+    # Its libc determines __BSD_VISIBLE; do not define that private macro.
     AC_DEFINE([_BSD_SOURCE], [1],
               [Define on OpenBSD to activate all library features])
     ;;
@@ -8646,13 +8645,20 @@ PY_STDLIB_MOD_SIMPLE([unicodedata])
 # LIBHACL_CFLAGS: compiler flags passed for HACL* and HACL*-based modules
 # LIBHACL_LDFLAGS: linker flags passed for HACL* and HACL*-based modules
 LIBHACL_FLAG_I='-I$(srcdir)/Modules/_hacl -I$(srcdir)/Modules/_hacl/include'
-LIBHACL_FLAG_D='-D_BSD_SOURCE -D_DEFAULT_SOURCE'
+LIBHACL_FLAG_D=''
 case "$ac_sys_system" in
+  OpenBSD*)
+    LIBHACL_FLAG_D='-D_BSD_SOURCE'
+    ;;
   Linux*)
+    LIBHACL_FLAG_D='-D_DEFAULT_SOURCE'
     if test "$ac_cv_func_explicit_bzero" = "no"; then
       LIBHACL_FLAG_D="${LIBHACL_FLAG_D} -DLINUX_NO_EXPLICIT_BZERO"
     fi
-  ;;
+    ;;
+  GNU*)
+    LIBHACL_FLAG_D='-D_DEFAULT_SOURCE'
+    ;;
 esac
 LIBHACL_CFLAGS="${LIBHACL_FLAG_I} ${LIBHACL_FLAG_D} \$(PY_STDMODULE_CFLAGS) \$(CCSHARED)"
 AC_SUBST([LIBHACL_CFLAGS])

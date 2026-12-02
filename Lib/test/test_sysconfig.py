@@ -399,13 +399,33 @@ class TestSysConfig(unittest.TestCase, VirtualEnvironmentMixin):
         config_h = sysconfig.get_config_h_filename()
         self.assertTrue(os.path.isfile(config_h), config_h)
 
-    @unittest.skipUnless(sys.platform in ('darwin', 'linux'),
-                         "Darwin and non-Android Linux configuration")
+    @unittest.skipUnless(sys.platform in ('darwin', 'linux', 'openbsd'),
+                         "Darwin, OpenBSD and non-Android Linux configuration")
     @unittest.skipUnless(is_python_build(), "requires a source build")
     def test_bsd_visibility_macro_isolated(self):
         with open(sysconfig.get_config_h_filename(), encoding='utf-8') as fp:
             config = fp.read()
         self.assertNotRegex(config, r'(?m)^\s*#\s*define\s+__BSD_VISIBLE\b')
+        bsd_source = r'(?m)^\s*#\s*define\s+_BSD_SOURCE\b'
+        if sys.platform == 'openbsd':
+            self.assertRegex(config, bsd_source)
+        else:
+            self.assertNotRegex(config, bsd_source)
+
+    @unittest.skipUnless(sys.platform in ('darwin', 'linux', 'openbsd'),
+                         "Darwin, OpenBSD and non-Android Linux configuration")
+    @unittest.skipUnless(is_python_build(), "requires a source build")
+    def test_hacl_feature_flags_isolated(self):
+        flags = (sysconfig.get_config_var('LIBHACL_CFLAGS') or '').split()
+        if sys.platform == 'openbsd':
+            self.assertIn('-D_BSD_SOURCE', flags)
+            self.assertNotIn('-D_DEFAULT_SOURCE', flags)
+        else:
+            self.assertNotIn('-D_BSD_SOURCE', flags)
+            if sys.platform == 'linux':
+                self.assertIn('-D_DEFAULT_SOURCE', flags)
+            else:
+                self.assertNotIn('-D_DEFAULT_SOURCE', flags)
 
     def test_get_scheme_names(self):
         wanted = ['nt', 'posix_home', 'posix_prefix', 'posix_venv', 'nt_venv', 'venv']
