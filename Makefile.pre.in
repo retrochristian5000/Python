@@ -3243,6 +3243,11 @@ autoconf:
 regen-configure:
 	$(srcdir)/Tools/build/regen-configure.sh
 
+# Local edits with unchanged macro dependencies do not need aclocal.
+.PHONY: regen-configure-local
+regen-configure-local:
+	"$(srcdir)/Tools/build/regen-configure.sh" --local
+
 .PHONY: regen-sbom
 regen-sbom:
 	$(PYTHON_FOR_REGEN) $(srcdir)/Tools/build/generate_sbom.py
