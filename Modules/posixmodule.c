@@ -7309,6 +7309,71 @@ fsconvert_strdup(PyObject *o, EXECV_CHAR **out)
 #endif
 
 #if defined(HAVE_EXECV) || defined (HAVE_FEXECVE) || defined(HAVE_RTPSPAWN)
+/* Return a tuple of (key, value) pairs that argument conversion cannot
+   change. items() keeps each key with its value; mappings that only
+   provide keys() and values() are still accepted. */
+static PyObject *
+envlist_snapshot(PyObject *env)
+{
+    PyObject *items_method;
+    if (PyObject_GetOptionalAttr(env, &_Py_ID(items), &items_method) < 0) {
+        return NULL;
+    }
+    if (items_method != NULL) {
+        Py_DECREF(items_method);
+        PyObject *items = PyMapping_Items(env);
+        if (items == NULL) {
+            return NULL;
+        }
+        PyObject *snapshot = PySequence_Tuple(items);
+        Py_DECREF(items);
+        return snapshot;
+    }
+
+    PyObject *keys = NULL, *values = NULL, *snapshot = NULL;
+    PyObject *keys_list = PyMapping_Keys(env);
+    if (keys_list == NULL) {
+        return NULL;
+    }
+    keys = PySequence_Tuple(keys_list);
+    Py_DECREF(keys_list);
+    if (keys == NULL) {
+        return NULL;
+    }
+    PyObject *values_list = PyMapping_Values(env);
+    if (values_list == NULL) {
+        goto done;
+    }
+    values = PySequence_Tuple(values_list);
+    Py_DECREF(values_list);
+    if (values == NULL) {
+        goto done;
+    }
+    Py_ssize_t n = PyTuple_GET_SIZE(keys);
+    if (PyTuple_GET_SIZE(values) != n) {
+        PyErr_SetString(PyExc_TypeError,
+                        "env.keys() and env.values() differ in length");
+        goto done;
+    }
+    snapshot = PyTuple_New(n);
+    if (snapshot == NULL) {
+        goto done;
+    }
+    for (Py_ssize_t pos = 0; pos < n; pos++) {
+        PyObject *pair = PyTuple_Pack(2, PyTuple_GET_ITEM(keys, pos),
+                                      PyTuple_GET_ITEM(values, pos));
+        if (pair == NULL) {
+            Py_CLEAR(snapshot);
+            goto done;
+        }
+        PyTuple_SET_ITEM(snapshot, pos, pair);
+    }
+done:
+    Py_DECREF(keys);
+    Py_XDECREF(values);
+    return snapshot;
+}
+
 static EXECV_CHAR**
 parse_envlist(PyObject* env, Py_ssize_t *envc_ptr)
 {
@@ -7317,12 +7382,7 @@ parse_envlist(PyObject* env, Py_ssize_t *envc_ptr)
     EXECV_CHAR **envlist;
 
     // Keep key-value pairs together and stable during argument conversion.
-    PyObject *items = PyMapping_Items(env);
-    if (items == NULL) {
-        return NULL;
-    }
-    PyObject *snapshot = PySequence_Tuple(items);
-    Py_DECREF(items);
+    PyObject *snapshot = envlist_snapshot(env);
     if (snapshot == NULL) {
         return NULL;
     }

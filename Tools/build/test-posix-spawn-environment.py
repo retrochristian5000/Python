@@ -67,6 +67,41 @@ class EnvironmentSnapshotTests(unittest.TestCase):
                 os.posix_spawn(sys.executable, [sys.executable],
                                Mapping([("A", "one"), (key, value)]))
 
+    def test_mapping_without_items(self):
+        # keys() and values() alone remain a valid environment mapping.
+        class KeysValues:
+            def __getitem__(self, key):
+                raise RuntimeError("must not be called")
+
+            def __len__(self):
+                return 2
+
+            def keys(self):
+                return ["WHP_TEST_A", "WHP_TEST_B"]
+
+            def values(self):
+                return ["one", "two"]
+
+        for spawn in (os.posix_spawn, getattr(os, "posix_spawnp", os.posix_spawn)):
+            self.check_spawn(spawn, KeysValues())
+
+    def test_keys_and_values_length_mismatch(self):
+        class Mismatch:
+            def __getitem__(self, key):
+                raise RuntimeError("must not be called")
+
+            def __len__(self):
+                return 2
+
+            def keys(self):
+                return ["A", "B"]
+
+            def values(self):
+                return ["one"]
+
+        with self.assertRaisesRegex(TypeError, "differ in length"):
+            os.posix_spawn(sys.executable, [sys.executable], Mismatch())
+
     def test_empty_mapping(self):
         pid = os.posix_spawn(sys.executable,
                              [sys.executable, "-I", "-S", "-c", "pass"], {})

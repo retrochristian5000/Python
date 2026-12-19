@@ -88,5 +88,7 @@ jobs:
           -o "$fixture_dir/foundation_plist"
         PYTHON_TEST_FOUNDATION_PLIST="$fixture_dir/foundation_plist" \
           ./python.exe -m test test_platform -m test_mac_ver_foundation_fixture
+    - name: Check process environment snapshots
+      run: ./python.exe Tools/build/test-posix-spawn-environment.py -v
     - name: Tests
       run: make ci
