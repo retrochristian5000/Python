@@ -73,10 +73,12 @@ jobs:
         --fail-on-regression
         --fail-on-improvement
         --path-prefix="./"
+    # macOS file systems are case-insensitive by default, so the in-tree
+    # interpreter is python.exe; ./python is the Python/ source directory.
     - name: Check native Darwin Objective-C extension
       run: |
-        ./python -c 'import _darwin; print(_darwin.process_info())'
-        ./python -m test test_darwin
+        ./python.exe -c 'import _darwin; print(_darwin.process_info())'
+        ./python.exe -m test test_darwin
     - name: Check Foundation property-list interoperability
       run: |
         fixture_dir="$(mktemp -d)"
@@ -85,6 +87,6 @@ jobs:
           -framework Foundation Mac/Tools/foundation_plist.m \
           -o "$fixture_dir/foundation_plist"
         PYTHON_TEST_FOUNDATION_PLIST="$fixture_dir/foundation_plist" \
-          ./python -m test test_platform -m test_mac_ver_foundation_fixture
+          ./python.exe -m test test_platform -m test_mac_ver_foundation_fixture
     - name: Tests
       run: make ci
