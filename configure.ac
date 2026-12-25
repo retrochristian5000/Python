@@ -329,6 +329,20 @@ if test "$with_pkg_config" = yes -a -z "$PKG_CONFIG"; then
   AC_MSG_ERROR([pkg-config is required])]
 fi
 
+dnl PY_ARG_WITH_OPTIONAL(NAME, DESCRIPTION)
+dnl Let builders skip an auto-detected dependency instead of always probing it.
+dnl Sets with_NAME to "auto" or "no".
+AC_DEFUN([PY_ARG_WITH_OPTIONAL], [
+AC_ARG_WITH([$1],
+  [AS_HELP_STRING([--with-$1=@<:@auto|no@:>@],
+    [detect $2 or do not look for it (default is auto)])],
+  [AS_CASE([$with_$1],
+    [yes|auto], [with_$1=auto],
+    [no], [],
+    [AC_MSG_ERROR([--with-$1 must be auto or no])])],
+  [with_$1=auto])
+])
+
 dnl Allow distributors to provide custom missing stdlib module error messages
 AC_ARG_WITH([missing-stdlib-config],
   [AS_HELP_STRING([--with-missing-stdlib-config=FILE],
@@ -4117,18 +4131,21 @@ AH_TEMPLATE([HAVE_UUID_H], [Define to 1 if you have the <uuid.h> header file.])
 AH_TEMPLATE([HAVE_UUID_UUID_H], [Define to 1 if you have the <uuid/uuid.h> header file.])
 AH_TEMPLATE([HAVE_UUID_GENERATE_TIME_SAFE], [Define if uuid_generate_time_safe() exists.])
 AH_TEMPLATE([HAVE_UUID_GENERATE_TIME_SAFE_STABLE_MAC], [Define if uuid_generate_time_safe() is able to deduce a MAC address.])
-have_uuid=missing
+PY_ARG_WITH_OPTIONAL([uuid], [libuuid])
+AS_VAR_IF([with_uuid], [no], [have_uuid=no], [have_uuid=missing])
 
 dnl AIX provides support for RFC4122 (uuid) in libc.a starting with AIX 6.1
 dnl (anno 2007). FreeBSD and OpenBSD provides support in libc as well.
 dnl Little-endian FreeBSD, OpenBSD and NetBSD needs encoding into an octet
 dnl stream in big-endian byte-order
-AC_CHECK_HEADERS([uuid.h], [
-  AC_CHECK_FUNCS([uuid_create uuid_enc_be], [
-    have_uuid=yes
-    ac_cv_have_uuid_h=yes
-    LIBUUID_CFLAGS=${LIBUUID_CFLAGS-""}
-    LIBUUID_LIBS=${LIBUUID_LIBS-""}
+AS_VAR_IF([have_uuid], [missing], [
+  AC_CHECK_HEADERS([uuid.h], [
+    AC_CHECK_FUNCS([uuid_create uuid_enc_be], [
+      have_uuid=yes
+      ac_cv_have_uuid_h=yes
+      LIBUUID_CFLAGS=${LIBUUID_CFLAGS-""}
+      LIBUUID_LIBS=${LIBUUID_LIBS-""}
+    ])
   ])
 ])
 
@@ -4446,8 +4463,9 @@ AC_SUBST([LIBEXPAT_CFLAGS])
 AC_SUBST([LIBEXPAT_INTERNAL])
 
 dnl detect libffi; explicit provider flags take precedence over Apple's SDK.
-have_libffi=missing
-AS_IF([test "x$ac_sys_system" = xDarwin && test -z "$LIBFFI_CFLAGS" && test -z "$LIBFFI_LIBS"], [
+PY_ARG_WITH_OPTIONAL([libffi], [libffi for ctypes])
+AS_VAR_IF([with_libffi], [no], [have_libffi=no], [have_libffi=missing])
+AS_IF([test "$have_libffi" = missing && test "x$ac_sys_system" = xDarwin && test -z "$LIBFFI_CFLAGS" && test -z "$LIBFFI_LIBS"], [
   WITH_SAVE_ENV([
     CFLAGS="-I${SDKROOT}/usr/include/ffi $CFLAGS"
     AC_CHECK_HEADER([ffi.h], [
@@ -4608,6 +4626,9 @@ AS_VAR_IF([ac_cv_float16_supported], [yes],
           [AC_DEFINE([HAVE_FLOAT16], [1],
                      [Defined if _Float16 C type is supported])])
 
+PY_ARG_WITH_OPTIONAL([libmpdec], [libmpdec for the C decimal module])
+have_mpdec=no
+AS_VAR_IF([with_libmpdec], [no], [], [
 # Discover libmpdec flags, then verify the selected provider.
 PKG_CHECK_MODULES([LIBMPDEC], [libmpdec >= 2.5.0], [:], [
   LIBMPDEC_CFLAGS=${LIBMPDEC_CFLAGS-""}
@@ -4633,6 +4654,7 @@ WITH_SAVE_ENV([
   AC_MSG_RESULT([$have_mpdec])
 ])
 # End selected libmpdec probe.
+])
 
 # Check whether _decimal should use a coroutine-local or thread-local context
 AC_MSG_CHECKING([for --with-decimal-contextvar])
@@ -4840,10 +4862,42 @@ WITH_SAVE_ENV([
 
 ])dnl Tcl/Tk discovery
 
+# Check for --with-dbmliborder
+AC_MSG_CHECKING([for --with-dbmliborder])
+AC_ARG_WITH(
+  [dbmliborder],
+  [AS_HELP_STRING(
+    [--with-dbmliborder=db1:db2:...],
+    [override order to check db backends for dbm; a valid value is a colon separated string with the backend names `ndbm', `gdbm' and `bdb'; an empty value disables them.]
+  )],
+  [AS_VAR_IF([with_dbmliborder], [no], [with_dbmliborder=])],
+  [with_dbmliborder=gdbm:ndbm:bdb])
+
+have_gdbm_dbmliborder=no
+have_ndbm_dbmliborder=no
+have_bdb_dbmliborder=no
+as_save_IFS=$IFS
+IFS=:
+for db in $with_dbmliborder; do
+    AS_CASE([$db],
+      [ndbm], [have_ndbm_dbmliborder=yes],
+      [gdbm], [have_gdbm_dbmliborder=yes],
+      [bdb], [have_bdb_dbmliborder=yes],
+      [with_dbmliborder=error]
+    )
+done
+IFS=$as_save_IFS
+AS_VAR_IF([with_dbmliborder], [error], [
+  AC_MSG_ERROR([proper usage is --with-dbmliborder=db1:db2:... (gdbm:ndbm:bdb)])
+])
+AC_MSG_RESULT([$with_dbmliborder])
+
 dnl check for _gdbmmodule dependencies
 dnl NOTE: gdbm does not provide a pkgconf file.
 AC_ARG_VAR([GDBM_CFLAGS], [C compiler flags for gdbm])
 AC_ARG_VAR([GDBM_LIBS], [additional linker flags for gdbm])
+have_gdbm=no
+AS_VAR_IF([have_gdbm_dbmliborder], [yes], [
 WITH_SAVE_ENV([
   CPPFLAGS="$CPPFLAGS $GDBM_CFLAGS"
   LIBS="$LIBS $GDBM_LIBS"
@@ -4854,9 +4908,12 @@ WITH_SAVE_ENV([
     ], [have_gdbm=no])
   ], [have_gdbm=no])
 ])
+])
 
 dnl check for _dbmmodule.c dependencies
 dnl ndbm, gdbm_compat, libdb
+have_ndbm=no
+AS_VAR_IF([have_ndbm_dbmliborder], [yes], [
 AC_CHECK_HEADERS([ndbm.h], [
   WITH_SAVE_ENV([
     AC_SEARCH_LIBS([dbm_open], [ndbm gdbm_compat])
@@ -4876,7 +4933,10 @@ AS_CASE([$ac_cv_search_dbm_open],
   [no], [have_ndbm=no]
 )
 AC_MSG_RESULT([$have_ndbm ($dbm_ndbm)])
+])
 
+have_gdbm_compat=no
+AS_VAR_IF([have_gdbm_dbmliborder], [yes], [
 dnl "gdbm-ndbm.h" and "gdbm/ndbm.h" are both normalized to "gdbm_ndbm_h"
 AC_CACHE_CHECK([for gdbm/ndbm.h], [ac_cv_header_gdbm_slash_ndbm_h],
                [AC_PREPROC_IFELSE([AC_LANG_SOURCE([@%:@include <gdbm/ndbm.h>])],
@@ -4900,9 +4960,12 @@ if test "$ac_cv_header_gdbm_slash_ndbm_h" = yes -o "$ac_cv_header_gdbm_dash_ndbm
     AC_SEARCH_LIBS([dbm_open], [gdbm_compat], [have_gdbm_compat=yes], [have_gdbm_compat=no])
   ])
 fi
+])
 
 # Check for libdb >= 5 with dbm_open()
 # db.h re-defines the name of the function
+have_libdb=no
+AS_VAR_IF([have_bdb_dbmliborder], [yes], [
 AC_CHECK_HEADERS([db.h], [
   AC_CACHE_CHECK([for libdb], [ac_cv_have_libdb], [
     WITH_SAVE_ENV([
@@ -4918,36 +4981,11 @@ AC_CHECK_HEADERS([db.h], [
     ])
   ])
   AS_VAR_IF([ac_cv_have_libdb], [yes], [
+    have_libdb=yes
     AC_DEFINE([HAVE_LIBDB], [1], [Define to 1 if you have the `db' library (-ldb).])
   ])
 ])
-
-# Check for --with-dbmliborder
-AC_MSG_CHECKING([for --with-dbmliborder])
-AC_ARG_WITH(
-  [dbmliborder],
-  [AS_HELP_STRING(
-    [--with-dbmliborder=db1:db2:...],
-    [override order to check db backends for dbm; a valid value is a colon separated string with the backend names `ndbm', `gdbm' and `bdb'.]
-  )],
-  [], [with_dbmliborder=gdbm:ndbm:bdb])
-
-have_gdbm_dbmliborder=no
-as_save_IFS=$IFS
-IFS=:
-for db in $with_dbmliborder; do
-    AS_CASE([$db],
-      [ndbm], [],
-      [gdbm], [have_gdbm_dbmliborder=yes],
-      [bdb], [],
-      [with_dbmliborder=error]
-    )
-done
-IFS=$as_save_IFS
-AS_VAR_IF([with_dbmliborder], [error], [
-  AC_MSG_ERROR([proper usage is --with-dbmliborder=db1:db2:... (gdbm:ndbm:bdb)])
 ])
-AC_MSG_RESULT([$with_dbmliborder])
 
 AC_MSG_CHECKING([for _dbm module CFLAGS and LIBS])
 have_dbm=no
@@ -4972,7 +5010,7 @@ for db in $with_dbmliborder; do
       fi
       ;;
     bdb)
-      if test "$ac_cv_have_libdb" = yes; then
+      if test "$have_libdb" = yes; then
         DBM_CFLAGS="-DUSE_BERKDB"
         DBM_LIBS="-ldb"
         have_dbm=yes
@@ -5990,6 +6028,9 @@ AS_CASE([$with_bzip2],
   [AS_VAR_IF([have_bzip2], [no],
     [AC_MSG_ERROR([--with-bzip2=$with_bzip2 requested but $bzip2_name was not found])])])
 
+PY_ARG_WITH_OPTIONAL([lzma], [liblzma])
+have_liblzma=no
+AS_VAR_IF([with_lzma], [no], [], [
 PKG_CHECK_MODULES([LIBLZMA], [liblzma], [have_liblzma=yes], [
   WITH_SAVE_ENV([
     CPPFLAGS="$CPPFLAGS $LIBLZMA_CFLAGS"
@@ -6002,6 +6043,7 @@ PKG_CHECK_MODULES([LIBLZMA], [liblzma], [have_liblzma=yes], [
       LIBLZMA_LIBS=${LIBLZMA_LIBS-"-llzma"}
     ])
   ])
+])
 ])
 
 dnl zstd is optional for compression and remote debugging.
@@ -7058,6 +7100,8 @@ AC_ARG_WITH(
   ],
   [with_readline=readline]
 )
+dnl The probes below reset with_readline to "no" when no library is usable.
+readline_requested=$with_readline
 
 AS_VAR_IF([with_readline], [readline], [
   PKG_CHECK_MODULES([LIBREADLINE], [readline], [
@@ -8194,7 +8238,15 @@ WITH_SAVE_ENV([
 ])
 
 # Check for usable OpenSSL
-AX_CHECK_OPENSSL([have_openssl=yes],[have_openssl=no])
+dnl AX_CHECK_OPENSSL rejects --without-openssl, so handle it first.
+AS_VAR_IF([with_openssl], [no], [
+  have_openssl=no
+  OPENSSL_INCLUDES=
+  OPENSSL_LIBS=
+  OPENSSL_LDFLAGS=
+], [
+  AX_CHECK_OPENSSL([have_openssl=yes],[have_openssl=no])
+])
 
 # rpath to libssl and libcrypto
 AS_VAR_IF([GNULD], [yes], [
@@ -8272,6 +8324,7 @@ for arg in $OPENSSL_LIBS; do
 done
 
 # check if OpenSSL libraries work as expected
+AS_VAR_IF([with_openssl], [no], [], [
 WITH_SAVE_ENV([
   LIBS="$LIBS $OPENSSL_LIBS"
   CFLAGS="$CFLAGS $OPENSSL_INCLUDES"
@@ -8317,6 +8370,7 @@ WITH_SAVE_ENV([
       EVP_PBE_scrypt(NULL, 0, NULL, 0, 2, 8, 1, 0, NULL, 0);
     ])], [ac_cv_working_openssl_hashlib=yes], [ac_cv_working_openssl_hashlib=no])
   ])
+])
 ])
 
 # ssl module default cipher suite string
@@ -8945,7 +8999,7 @@ PY_HACL_CREATE_MODULE([HMAC], [_hmac], [test "$ac_sys_system" != "Emscripten"])
 ### end(cryptographic primitives)
 
 PY_STDLIB_MOD([_ctypes],
-  [], [test "$have_libffi" = yes],
+  [test "$with_libffi" != no], [test "$have_libffi" = yes],
   [$NO_STRICT_OVERFLOW_CFLAGS $LIBFFI_CFLAGS], [$LIBFFI_LIBS])
 PY_STDLIB_MOD([_curses],
   [test "$with_curses" != no], [test "$have_curses" = "yes"],
@@ -8956,10 +9010,10 @@ PY_STDLIB_MOD([_curses_panel],
   [$PANEL_CFLAGS $CURSES_CFLAGS], [$PANEL_LIBS $CURSES_LIBS]
 )
 PY_STDLIB_MOD([_decimal],
-  [], [test "$have_mpdec" = "yes"],
+  [test "$with_libmpdec" != no], [test "$have_mpdec" = "yes"],
   [$LIBMPDEC_CFLAGS], [$LIBMPDEC_LIBS])
 
-AS_IF([test "$have_mpdec" = "no"],
+AS_IF([test "$with_libmpdec" != no && test "$have_mpdec" = no],
       [AC_MSG_WARN([m4_normalize([
          no usable libmpdec found (see config.log); falling back to pure-Python version
          for the decimal module])])])
@@ -8970,8 +9024,8 @@ PY_STDLIB_MOD([_dbm],
 PY_STDLIB_MOD([_gdbm],
   [test "$have_gdbm_dbmliborder" = yes], [test "$have_gdbm" = yes],
   [$GDBM_CFLAGS], [$GDBM_LIBS])
- PY_STDLIB_MOD([readline],
-  [], [test "$with_readline" != "no"],
+PY_STDLIB_MOD([readline],
+  [test "$readline_requested" != no], [test "$with_readline" != "no"],
   [$READLINE_CFLAGS], [$READLINE_LIBS])
 PY_STDLIB_MOD([_sqlite3],
   [test "$have_sqlite3" = "yes"],
@@ -8981,25 +9035,25 @@ PY_STDLIB_MOD([_tkinter],
   [test "$with_tcltk" != no], [test "$have_tcltk" = "yes"],
   [$TCLTK_CFLAGS], [$TCLTK_LIBS])
 PY_STDLIB_MOD([_uuid],
-  [], [test "$have_uuid" = "yes"],
+  [test "$with_uuid" != no], [test "$have_uuid" = "yes"],
   [$LIBUUID_CFLAGS], [$LIBUUID_LIBS])
 
 dnl compression libs
-PY_STDLIB_MOD([zlib], [], [test "$have_zlib" = yes],
+PY_STDLIB_MOD([zlib], [test "$with_zlib" != no], [test "$have_zlib" = yes],
   [$ZLIB_CFLAGS], [$ZLIB_LIBS])
 dnl binascii can use zlib for optimized crc32.
 PY_STDLIB_MOD_SIMPLE([binascii], [$BINASCII_CFLAGS], [$BINASCII_LIBS])
-PY_STDLIB_MOD([_bz2], [], [test "$have_bzip2" = yes],
+PY_STDLIB_MOD([_bz2], [test "$with_bzip2" != no], [test "$have_bzip2" = yes],
   [$BZIP2_CFLAGS], [$BZIP2_LIBS])
-PY_STDLIB_MOD([_lzma], [], [test "$have_liblzma" = yes],
+PY_STDLIB_MOD([_lzma], [test "$with_lzma" != no], [test "$have_liblzma" = yes],
   [$LIBLZMA_CFLAGS], [$LIBLZMA_LIBS])
 PY_STDLIB_MOD([_zstd], [test "$with_zstd" != no], [test "$have_libzstd" = yes],
   [$LIBZSTD_CFLAGS], [$LIBZSTD_LIBS])
 
 dnl OpenSSL bindings
-PY_STDLIB_MOD([_ssl], [], [test "$ac_cv_working_openssl_ssl" = yes],
+PY_STDLIB_MOD([_ssl], [test "$with_openssl" != no], [test "$ac_cv_working_openssl_ssl" = yes],
   [$OPENSSL_INCLUDES], [$OPENSSL_LDFLAGS $OPENSSL_LDFLAGS_RPATH $OPENSSL_LIBS])
-PY_STDLIB_MOD([_hashlib], [], [test "$ac_cv_working_openssl_hashlib" = yes],
+PY_STDLIB_MOD([_hashlib], [test "$with_openssl" != no], [test "$ac_cv_working_openssl_hashlib" = yes],
   [$OPENSSL_INCLUDES], [$OPENSSL_LDFLAGS $OPENSSL_LDFLAGS_RPATH $LIBCRYPTO_LIBS])
 
 dnl test modules
@@ -9025,7 +9079,7 @@ PY_STDLIB_MOD([_xxtestfuzz], [test "$TEST_MODULES" = yes])
 dnl Check have_libffi so _ctypes_test is only built if _ctypes is built.
 dnl _ctypes_test doesn't use libffi directly.
 PY_STDLIB_MOD([_ctypes_test],
-  [test "$TEST_MODULES" = yes], [test "$have_libffi" = yes -a "$ac_cv_func_dlopen" = yes],
+  [test "$TEST_MODULES" = yes && test "$with_libffi" != no], [test "$have_libffi" = yes -a "$ac_cv_func_dlopen" = yes],
   [], [$LIBM])
 
 dnl Limited API template modules.

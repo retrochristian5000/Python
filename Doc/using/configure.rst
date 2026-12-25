@@ -288,6 +288,10 @@ General Options
    * ``gdbm``;
    * ``bdb``.
 
+   Only the listed backends are looked for.  An empty value, or
+   ``--without-dbmliborder``, disables the ``_dbm`` and ``_gdbm`` extension
+   modules.
+
 .. option:: --without-c-locale-coercion
 
    Disable C locale coercion to a UTF-8 based locale (enabled by default).
@@ -1169,6 +1173,34 @@ Libraries options
 
    .. versionadded:: next
 
+.. option:: --without-lzma
+
+   Don't look for liblzma or build the :mod:`lzma` module (built by default when
+   liblzma is found).
+
+   .. versionadded:: next
+
+.. option:: --without-uuid
+
+   Don't look for libuuid or build the ``_uuid`` extension module.  The
+   :mod:`uuid` module works without it.
+
+   .. versionadded:: next
+
+.. option:: --without-libffi
+
+   Don't look for libffi or build the :mod:`ctypes` module (built by default
+   when libffi is found).
+
+   .. versionadded:: next
+
+.. option:: --without-libmpdec
+
+   Don't look for libmpdec or build the C implementation of the :mod:`decimal`
+   module, which then uses its pure-Python implementation.
+
+   .. versionadded:: next
+
 .. option:: --with-libm=STRING
 
    Override ``libm`` math library to *STRING* (default is system-dependent).
@@ -1182,6 +1214,13 @@ Libraries options
    Root of the OpenSSL directory.
 
    .. versionadded:: 3.7
+
+.. option:: --without-openssl
+
+   Don't look for OpenSSL or build the :mod:`ssl` module and the OpenSSL-backed
+   part of :mod:`hashlib`, which then uses the bundled hash implementations.
+
+   .. versionadded:: next
 
 .. option:: --with-openssl-rpath=[no|auto|DIR]
 

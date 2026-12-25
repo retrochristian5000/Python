@@ -1128,10 +1128,13 @@ with_address_sanitizer
 with_memory_sanitizer
 with_undefined_behavior_sanitizer
 with_thread_sanitizer
+with_uuid
 with_hash_algorithm
 with_tzpath
 with_libs
 with_system_expat
+with_libffi
+with_libmpdec
 with_decimal_contextvar
 with_sqlite3
 enable_loadable_sqlite_extensions
@@ -1147,6 +1150,7 @@ with_dtrace
 enable_epoll
 with_zlib
 with_bzip2
+with_lzma
 with_zstd
 with_libm
 with_libc
@@ -1943,6 +1947,8 @@ Optional Packages:
                           behaviour detector, 'ubsan' (default is no)
   --with-thread-sanitizer enable ThreadSanitizer data race detector, 'tsan'
                           (default is no)
+  --with-uuid=[auto|no]   detect libuuid or do not look for it (default is
+                          auto)
   --with-hash-algorithm=[fnv|siphash13|siphash24]
                           select hash algorithm for use in Python/pyhash.c
                           (default is SipHash13)
@@ -1952,15 +1958,23 @@ Optional Packages:
   --with-libs='lib1 ...'  link against additional libs (default is no)
   --with-system-expat     build pyexpat module using an installed expat
                           library, see Doc/library/pyexpat.rst (default is no)
+  --with-libffi=[auto|no] detect libffi for ctypes or do not look for it
+                          (default is auto)
+  --with-libmpdec=[auto|no]
+                          detect libmpdec for the C decimal module or do not
+                          look for it (default is auto)
   --with-decimal-contextvar
                           build _decimal module using a coroutine-local rather
                           than a thread-local context (default is yes)
   --with-sqlite3=[auto|no] detect SQLite or disable the sqlite3 extension
                           (default is auto)
+  --with-tcltk=[auto|no]  select Tcl/Tk discovery or disable tkinter (default:
+                          auto)
   --with-dbmliborder=db1:db2:...
                           override order to check db backends for dbm; a valid
                           value is a colon separated string with the backend
-                          names `ndbm', `gdbm' and `bdb'.
+                          names `ndbm', `gdbm' and `bdb'; an empty value
+                          disables them.
   --with-doc-strings      enable documentation strings (default is yes)
   --with-mimalloc         build with mimalloc memory allocator (default is yes
                           if C11 stdatomic.h is available.)
@@ -1979,6 +1993,10 @@ Optional Packages:
   --with(out)-bzip2[=bzip2|bzip2-rs|no]
                           select the bzip2 implementation to link against, or
                           disable bzip2 support (default: auto)
+  --with-lzma=[auto|no]   detect liblzma or do not look for it (default is
+                          auto)
+  --with-zstd=[auto|yes|no]
+                          Zstandard support (default is auto)
   --with-libm=STRING      override libm math library to STRING (default is
                           system-dependent)
   --with-libc=STRING      override libc C library to STRING (default is
@@ -4166,6 +4184,8 @@ esac
 if test "$with_pkg_config" = yes -a -z "$PKG_CONFIG"; then
   as_fn_error $? "pkg-config is required" "$LINENO" 5]
 fi
+
+
 
 
 # Check whether --with-missing-stdlib-config was given.
@@ -15125,9 +15145,37 @@ fi
 
 
 
-have_uuid=missing
 
-       for ac_header in uuid.h
+
+# Check whether --with-uuid was given.
+if test ${with_uuid+y}
+then :
+  withval=$with_uuid; case $with_uuid in #(
+  yes|auto) :
+    with_uuid=auto ;; #(
+  no) :
+     ;; #(
+  *) :
+    as_fn_error $? "--with-uuid must be auto or no" "$LINENO" 5 ;;
+esac
+else case e in #(
+  e) with_uuid=auto ;;
+esac
+fi
+
+
+if test "x$with_uuid" = xno
+then :
+  have_uuid=no
+else case e in #(
+  e) have_uuid=missing ;;
+esac
+fi
+
+if test "x$have_uuid" = xmissing
+then :
+
+         for ac_header in uuid.h
 do :
   ac_fn_c_check_header_compile "$LINENO" "uuid.h" "ac_cv_header_uuid_h" "$ac_includes_default"
 if test "x$ac_cv_header_uuid_h" = xyes
@@ -15145,10 +15193,10 @@ then :
 #define `printf "%s\n" "HAVE_$ac_func" | sed "$as_sed_cpp"` 1
 _ACEOF
 
-    have_uuid=yes
-    ac_cv_have_uuid_h=yes
-    LIBUUID_CFLAGS=${LIBUUID_CFLAGS-""}
-    LIBUUID_LIBS=${LIBUUID_LIBS-""}
+      have_uuid=yes
+      ac_cv_have_uuid_h=yes
+      LIBUUID_CFLAGS=${LIBUUID_CFLAGS-""}
+      LIBUUID_LIBS=${LIBUUID_LIBS-""}
 
 fi
 
@@ -15157,6 +15205,8 @@ done
 fi
 
 done
+
+fi
 
 if test "x$have_uuid" = xmissing
 then :
@@ -16260,8 +16310,33 @@ fi
 
 
 
-have_libffi=missing
-if test "x$ac_sys_system" = xDarwin && test -z "$LIBFFI_CFLAGS" && test -z "$LIBFFI_LIBS"
+
+
+# Check whether --with-libffi was given.
+if test ${with_libffi+y}
+then :
+  withval=$with_libffi; case $with_libffi in #(
+  yes|auto) :
+    with_libffi=auto ;; #(
+  no) :
+     ;; #(
+  *) :
+    as_fn_error $? "--with-libffi must be auto or no" "$LINENO" 5 ;;
+esac
+else case e in #(
+  e) with_libffi=auto ;;
+esac
+fi
+
+
+if test "x$with_libffi" = xno
+then :
+  have_libffi=no
+else case e in #(
+  e) have_libffi=missing ;;
+esac
+fi
+if test "$have_libffi" = missing && test "x$ac_sys_system" = xDarwin && test -z "$LIBFFI_CFLAGS" && test -z "$LIBFFI_LIBS"
 then :
 
   save_CFLAGS=$CFLAGS
@@ -16958,6 +17033,30 @@ printf "%s\n" "#define HAVE_FLOAT16 1" >>confdefs.h
 fi
 
 
+
+# Check whether --with-libmpdec was given.
+if test ${with_libmpdec+y}
+then :
+  withval=$with_libmpdec; case $with_libmpdec in #(
+  yes|auto) :
+    with_libmpdec=auto ;; #(
+  no) :
+     ;; #(
+  *) :
+    as_fn_error $? "--with-libmpdec must be auto or no" "$LINENO" 5 ;;
+esac
+else case e in #(
+  e) with_libmpdec=auto ;;
+esac
+fi
+
+
+have_mpdec=no
+if test "x$with_libmpdec" = xno
+then :
+
+else case e in #(
+  e)
 # Discover libmpdec flags, then verify the selected provider.
 
 pkg_failed=no
@@ -17087,6 +17186,9 @@ LDFLAGS=$save_LDFLAGS
 LIBS=$save_LIBS
 
 # End selected libmpdec probe.
+ ;;
+esac
+fi
 
 # Check whether _decimal should use a coroutine-local or thread-local context
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for --with-decimal-contextvar" >&5
@@ -18297,6 +18399,55 @@ LIBS=$save_LIBS
 
 
 fi
+# Check for --with-dbmliborder
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for --with-dbmliborder" >&5
+printf %s "checking for --with-dbmliborder... " >&6; }
+
+# Check whether --with-dbmliborder was given.
+if test ${with_dbmliborder+y}
+then :
+  withval=$with_dbmliborder; if test "x$with_dbmliborder" = xno
+then :
+  with_dbmliborder=
+fi
+else case e in #(
+  e) with_dbmliborder=gdbm:ndbm:bdb ;;
+esac
+fi
+
+
+have_gdbm_dbmliborder=no
+have_ndbm_dbmliborder=no
+have_bdb_dbmliborder=no
+as_save_IFS=$IFS
+IFS=:
+for db in $with_dbmliborder; do
+    case $db in #(
+  ndbm) :
+    have_ndbm_dbmliborder=yes ;; #(
+  gdbm) :
+    have_gdbm_dbmliborder=yes ;; #(
+  bdb) :
+    have_bdb_dbmliborder=yes ;; #(
+  *) :
+    with_dbmliborder=error
+     ;;
+esac
+done
+IFS=$as_save_IFS
+if test "x$with_dbmliborder" = xerror
+then :
+
+  as_fn_error $? "proper usage is --with-dbmliborder=db1:db2:... (gdbm:ndbm:bdb)" "$LINENO" 5
+
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $with_dbmliborder" >&5
+printf "%s\n" "$with_dbmliborder" >&6; }
+
+
+have_gdbm=no
+if test "x$have_gdbm_dbmliborder" = xyes
+then :
 
 save_CFLAGS=$CFLAGS
 save_CPPFLAGS=$CPPFLAGS
@@ -18381,6 +18532,12 @@ LDFLAGS=$save_LDFLAGS
 LIBS=$save_LIBS
 
 
+
+fi
+
+have_ndbm=no
+if test "x$have_ndbm_dbmliborder" = xyes
+then :
 
        for ac_header in ndbm.h
 do :
@@ -18495,6 +18652,12 @@ case $ac_cv_search_dbm_open in #(
 esac
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $have_ndbm ($dbm_ndbm)" >&5
 printf "%s\n" "$have_ndbm ($dbm_ndbm)" >&6; }
+
+fi
+
+have_gdbm_compat=no
+if test "x$have_gdbm_dbmliborder" = xyes
+then :
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for gdbm/ndbm.h" >&5
 printf %s "checking for gdbm/ndbm.h... " >&6; }
@@ -18645,8 +18808,14 @@ LIBS=$save_LIBS
 
 fi
 
+fi
+
 # Check for libdb >= 5 with dbm_open()
 # db.h re-defines the name of the function
+have_libdb=no
+if test "x$have_bdb_dbmliborder" = xyes
+then :
+
        for ac_header in db.h
 do :
   ac_fn_c_check_header_compile "$LINENO" "db.h" "ac_cv_header_db_h" "$ac_includes_default"
@@ -18710,6 +18879,7 @@ printf "%s\n" "$ac_cv_have_libdb" >&6; }
   if test "x$ac_cv_have_libdb" = xyes
 then :
 
+    have_libdb=yes
 
 printf "%s\n" "#define HAVE_LIBDB 1" >>confdefs.h
 
@@ -18720,45 +18890,7 @@ fi
 
 done
 
-# Check for --with-dbmliborder
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for --with-dbmliborder" >&5
-printf %s "checking for --with-dbmliborder... " >&6; }
-
-# Check whether --with-dbmliborder was given.
-if test ${with_dbmliborder+y}
-then :
-  withval=$with_dbmliborder;
-else case e in #(
-  e) with_dbmliborder=gdbm:ndbm:bdb ;;
-esac
 fi
-
-
-have_gdbm_dbmliborder=no
-as_save_IFS=$IFS
-IFS=:
-for db in $with_dbmliborder; do
-    case $db in #(
-  ndbm) :
-     ;; #(
-  gdbm) :
-    have_gdbm_dbmliborder=yes ;; #(
-  bdb) :
-     ;; #(
-  *) :
-    with_dbmliborder=error
-     ;;
-esac
-done
-IFS=$as_save_IFS
-if test "x$with_dbmliborder" = xerror
-then :
-
-  as_fn_error $? "proper usage is --with-dbmliborder=db1:db2:... (gdbm:ndbm:bdb)" "$LINENO" 5
-
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $with_dbmliborder" >&5
-printf "%s\n" "$with_dbmliborder" >&6; }
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for _dbm module CFLAGS and LIBS" >&5
 printf %s "checking for _dbm module CFLAGS and LIBS... " >&6; }
@@ -18784,7 +18916,7 @@ for db in $with_dbmliborder; do
       fi
       ;;
     bdb)
-      if test "$ac_cv_have_libdb" = yes; then
+      if test "$have_libdb" = yes; then
         DBM_CFLAGS="-DUSE_BERKDB"
         DBM_LIBS="-ldb"
         have_dbm=yes
@@ -23772,6 +23904,31 @@ fi ;;
 esac
 
 
+
+# Check whether --with-lzma was given.
+if test ${with_lzma+y}
+then :
+  withval=$with_lzma; case $with_lzma in #(
+  yes|auto) :
+    with_lzma=auto ;; #(
+  no) :
+     ;; #(
+  *) :
+    as_fn_error $? "--with-lzma must be auto or no" "$LINENO" 5 ;;
+esac
+else case e in #(
+  e) with_lzma=auto ;;
+esac
+fi
+
+
+have_liblzma=no
+if test "x$with_lzma" = xno
+then :
+
+else case e in #(
+  e)
+
 pkg_failed=no
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for liblzma" >&5
 printf %s "checking for liblzma... " >&6; }
@@ -24017,6 +24174,9 @@ else
         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
 printf "%s\n" "yes" >&6; }
         have_liblzma=yes
+fi
+ ;;
+esac
 fi
 
 
@@ -28288,6 +28448,7 @@ else case e in #(
 esac
 fi
 
+readline_requested=$with_readline
 
 if test "x$with_readline" = xreadline
 then :
@@ -34481,6 +34642,16 @@ LIBS=$save_LIBS
 
 
 # Check for usable OpenSSL
+if test "x$with_openssl" = xno
+then :
+
+  have_openssl=no
+  OPENSSL_INCLUDES=
+  OPENSSL_LIBS=
+  OPENSSL_LDFLAGS=
+
+else case e in #(
+  e)
 
     found=false
 
@@ -34700,6 +34871,9 @@ rm -f core conftest.err conftest.$ac_objext conftest.beam \
 
 
 
+ ;;
+esac
+fi
 
 # rpath to libssl and libcrypto
 if test "x$GNULD" = xyes
@@ -34805,6 +34979,11 @@ esac
 done
 
 # check if OpenSSL libraries work as expected
+if test "x$with_openssl" = xno
+then :
+
+else case e in #(
+  e)
 save_CFLAGS=$CFLAGS
 save_CPPFLAGS=$CPPFLAGS
 save_LDFLAGS=$LDFLAGS
@@ -34931,6 +35110,9 @@ LDFLAGS=$save_LDFLAGS
 LIBS=$save_LIBS
 
 
+ ;;
+esac
+fi
 
 # ssl module default cipher suite string
 
@@ -37199,7 +37381,7 @@ printf %s "checking for stdlib extension module _ctypes... " >&6; }
         if test "$py_cv_module__ctypes" != "n/a"
 then :
 
-    if true
+    if test "$with_libffi" != no
 then :
   if test "$have_libffi" = yes
 then :
@@ -37321,7 +37503,7 @@ printf %s "checking for stdlib extension module _decimal... " >&6; }
         if test "$py_cv_module__decimal" != "n/a"
 then :
 
-    if true
+    if test "$with_libmpdec" != no
 then :
   if test "$have_mpdec" = "yes"
 then :
@@ -37356,7 +37538,7 @@ fi
 printf "%s\n" "$py_cv_module__decimal" >&6; }
 
 
-if test "$have_mpdec" = "no"
+if test "$with_libmpdec" != no && test "$have_mpdec" = no
 then :
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: no usable libmpdec found (see config.log); falling back to pure-Python version for the decimal module" >&5
 printf "%s\n" "$as_me: WARNING: no usable libmpdec found (see config.log); falling back to pure-Python version for the decimal module" >&2;}
@@ -37448,7 +37630,7 @@ printf %s "checking for stdlib extension module readline... " >&6; }
         if test "$py_cv_module_readline" != "n/a"
 then :
 
-    if true
+    if test "$readline_requested" != no
 then :
   if test "$with_readline" != "no"
 then :
@@ -37568,7 +37750,7 @@ printf %s "checking for stdlib extension module _uuid... " >&6; }
         if test "$py_cv_module__uuid" != "n/a"
 then :
 
-    if true
+    if test "$with_uuid" != no
 then :
   if test "$have_uuid" = "yes"
 then :
@@ -37609,7 +37791,7 @@ printf %s "checking for stdlib extension module zlib... " >&6; }
         if test "$py_cv_module_zlib" != "n/a"
 then :
 
-    if true
+    if test "$with_zlib" != no
 then :
   if test "$have_zlib" = yes
 then :
@@ -37671,7 +37853,7 @@ printf %s "checking for stdlib extension module _bz2... " >&6; }
         if test "$py_cv_module__bz2" != "n/a"
 then :
 
-    if true
+    if test "$with_bzip2" != no
 then :
   if test "$have_bzip2" = yes
 then :
@@ -37711,7 +37893,7 @@ printf %s "checking for stdlib extension module _lzma... " >&6; }
         if test "$py_cv_module__lzma" != "n/a"
 then :
 
-    if true
+    if test "$with_lzma" != no
 then :
   if test "$have_liblzma" = yes
 then :
@@ -37792,7 +37974,7 @@ printf %s "checking for stdlib extension module _ssl... " >&6; }
         if test "$py_cv_module__ssl" != "n/a"
 then :
 
-    if true
+    if test "$with_openssl" != no
 then :
   if test "$ac_cv_working_openssl_ssl" = yes
 then :
@@ -37832,7 +38014,7 @@ printf %s "checking for stdlib extension module _hashlib... " >&6; }
         if test "$py_cv_module__hashlib" != "n/a"
 then :
 
-    if true
+    if test "$with_openssl" != no
 then :
   if test "$ac_cv_working_openssl_hashlib" = yes
 then :
@@ -38322,7 +38504,7 @@ printf %s "checking for stdlib extension module _ctypes_test... " >&6; }
         if test "$py_cv_module__ctypes_test" != "n/a"
 then :
 
-    if test "$TEST_MODULES" = yes
+    if test "$TEST_MODULES" = yes && test "$with_libffi" != no
 then :
   if test "$have_libffi" = yes -a "$ac_cv_func_dlopen" = yes
 then :
